@@ -104,7 +104,7 @@ class RealtimeService {
 
   /**
    * Lắng nghe xác nhận thanh toán realtime cho 1 đơn vé cụ thể
-   * Khi webhook từ VNPay/MoMo/VietQR callback về backend -> backend bắn SSE -> client tự nhảy sang màn hình vé thành công
+   * Khi webhook từ VNPay callback về backend -> backend bắn SSE -> client tự nhảy sang màn hình vé thành công
    */
   subscribeToBookingPayment(bookingId, onPaymentConfirmed, onPaymentFailed) {
     if (typeof window === 'undefined' || !bookingId) return () => {};

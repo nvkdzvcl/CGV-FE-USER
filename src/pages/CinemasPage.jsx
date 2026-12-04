@@ -19,8 +19,7 @@ import CinemaCard from '../components/CinemaCard';
 import CgvAuraLoader from '../components/CgvAuraLoader';
 import { CINEMAS, REGIONS, MOVIES } from '../data/mockData';
 import { ApiService } from '../services/api';
-
-const ALL_FACILITIES = ['IMAX', '4DX', 'Dolby Atmos', 'Ghế đôi', 'Bãi đỗ xe'];
+import { AMENITY_OPTIONS, getCinemaAmenities, amenityLabel } from '../utils/amenities';
 
 // Helper to generate next 7 days starting from today
 function generateNextDays(count = 7) {
@@ -90,16 +89,6 @@ function getViewingModeLabel(mode, slot) {
   return 'Phụ đề';
 }
 
-function getFacilitiesArray(facilities) {
-  if (Array.isArray(facilities)) {
-    return facilities.map(f => typeof f === 'object' ? (f?.amenity || f?.name || '') : String(f)).filter(Boolean);
-  }
-  if (typeof facilities === 'string' && facilities.trim()) {
-    return facilities.split(',').map(s => s.trim()).filter(Boolean);
-  }
-  return [];
-}
-
 function formatDistance(c) {
   if (!c) return '';
   if (typeof c.distance === 'number') return `${c.distance.toFixed(1)} km`;
@@ -128,7 +117,8 @@ export default function CinemasPage({ onOpenBooking }) {
   const [selectedCinema, setSelectedCinema] = useState(USE_MOCK ? CINEMAS[0] : null);
 
   // Sidebar filters
-  const [selectedFacilities, setSelectedFacilities] = useState(ALL_FACILITIES);
+  // Rỗng = không lọc; chọn tiện ích nào thì rạp phải có đủ các tiện ích đó
+  const [selectedFacilities, setSelectedFacilities] = useState([]);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [cinemaPage, setCinemaPage] = useState(1);
   const cinemaPageSize = 8;
@@ -265,20 +255,22 @@ export default function CinemasPage({ onOpenBooking }) {
       list = list.filter(c => c.regionId === Number(selectedRegionId) || c.region?.id === Number(selectedRegionId));
     }
 
-    // Facility filter (if facilities exist on cinema object)
+    // Lọc theo tiện ích (Excel 2.2.2): rạp phải có tất cả tiện ích đã chọn
     if (selectedFacilities.length > 0) {
       list = list.filter(c => {
-        const facs = getFacilitiesArray(c.facilities || c.amenities);
-        if (facs.length === 0) return true;
-        // Check if cinema has at least one of the selected facilities
-        return selectedFacilities.some(fac =>
-          facs.some(cf => cf.toLowerCase().includes(String(fac).toLowerCase()))
-        );
+        const amenities = getCinemaAmenities(c);
+        return selectedFacilities.every(value => amenities.includes(value));
       });
     }
 
     return list;
   }, [cinemas, searchKeyword, isNearbyActive, selectedRegionId, selectedFacilities]);
+
+  // Rạp đang chọn không còn thỏa bộ lọc tiện ích -> chuyển sang rạp phù hợp đầu tiên
+  useEffect(() => {
+    if (selectedFacilities.length === 0 || filteredCinemas.length === 0) return;
+    if (!filteredCinemas.some(c => c.id === selectedCinema?.id)) setSelectedCinema(filteredCinemas[0]);
+  }, [selectedFacilities]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const totalCinemaPages = Math.max(1, Math.ceil(filteredCinemas.length / cinemaPageSize));
   const paginatedCinemas = useMemo(() => {
@@ -287,10 +279,7 @@ export default function CinemasPage({ onOpenBooking }) {
   }, [filteredCinemas, cinemaPage, cinemaPageSize]);
 
   const heroCinema = selectedCinema || filteredCinemas[0] || null;
-  const heroFacilities = useMemo(() => {
-    const list = getFacilitiesArray(heroCinema?.facilities || heroCinema?.amenities);
-    return list.length > 0 ? list : ['2D / 3D', 'Dolby Atmos', 'Ghế Sweetbox', 'Bãi đỗ xe'];
-  }, [heroCinema]);
+  const heroFacilities = useMemo(() => getCinemaAmenities(heroCinema).map(amenityLabel), [heroCinema]);
   const heroImg = heroCinema?.image || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=1200&q=80';
 
   // Handle slot click
@@ -380,16 +369,26 @@ export default function CinemasPage({ onOpenBooking }) {
           {/* Facilities Filter */}
           <div className="filter-group">
             <div className="filter-title">Tiện ích rạp</div>
-            {ALL_FACILITIES.map(f => (
-              <label key={f} className="filter-checkbox-label" style={{ cursor: 'pointer' }}>
+            {AMENITY_OPTIONS.map(({ value, label }) => (
+              <label key={value} className="filter-checkbox-label" style={{ cursor: 'pointer' }}>
                 <input
                   type="checkbox"
-                  checked={selectedFacilities.includes(f)}
-                  onChange={() => handleToggleFacility(f)}
+                  checked={selectedFacilities.includes(value)}
+                  onChange={() => handleToggleFacility(value)}
                 />
-                {f}
+                {label}
               </label>
             ))}
+            {selectedFacilities.length > 0 && (
+              <button
+                type="button"
+                className="btn-link"
+                style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', padding: '4px 0', fontSize: '0.85rem' }}
+                onClick={() => setSelectedFacilities([])}
+              >
+                Bỏ lọc tiện ích
+              </button>
+            )}
           </div>
 
         </aside>
@@ -474,11 +473,13 @@ export default function CinemasPage({ onOpenBooking }) {
                 <span>{heroCinema?.address || 'Hệ thống rạp chiếu CGV toàn quốc'}</span>
               </div>
 
-              <div className="cinema-hero-facilities">
-                {heroFacilities.map((f, i) => (
-                  <span key={i} className="badge-outline">{f}</span>
-                ))}
-              </div>
+              {heroFacilities.length > 0 && (
+                <div className="cinema-hero-facilities">
+                  {heroFacilities.map((f, i) => (
+                    <span key={i} className="badge-outline">{f}</span>
+                  ))}
+                </div>
+              )}
 
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 <button

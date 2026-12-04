@@ -111,10 +111,14 @@ export default function HomePage({ onOpenBooking }) {
 
         <div className="hero-content">
           <div className="hero-badge" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="movie-status-pill status-now-showing">
-              <span className="status-live-dot" />
-              Phim đang chiếu
-            </span>
+            {currentHero.showingStatus === "COMING_SOON" ? (
+              <span className="movie-status-pill status-coming-soon">Phim sắp chiếu</span>
+            ) : currentHero.showingStatus === "NOW_SHOWING" ? (
+              <span className="movie-status-pill status-now-showing">
+                <span className="status-live-dot" />
+                Phim đang chiếu
+              </span>
+            ) : null}
             {currentHero.ageRating && (
               <span
                 className={`movie-age-badge age-${currentHero.ageRating.toLowerCase()}`}
