@@ -238,6 +238,26 @@ export default function ProfilePage() {
     }
   };
 
+  // Gửi yêu cầu hủy vé đã thanh toán (rạp sẽ duyệt và hoàn tiền qua VNPay, hoặc từ chối)
+  const handleRequestRefund = async (booking) => {
+    const reason = window.prompt(
+      'Lý do bạn muốn hủy vé này? Rạp sẽ xem xét và hoàn tiền qua VNPay nếu yêu cầu được duyệt.',
+      ''
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      toast.warning('Vui lòng nhập lý do hủy vé.');
+      return;
+    }
+    try {
+      await ApiService.requestRefund(booking.bookingId, reason.trim());
+      toast.success('Đã gửi yêu cầu hủy vé. Rạp sẽ xử lý trong thời gian sớm nhất.');
+      fetchBookings();
+    } catch (err) {
+      toast.error(err.message || 'Không gửi được yêu cầu hủy vé.');
+    }
+  };
+
   // Khi currentUser thay đổi từ auth context (đăng nhập/đăng xuất)
   useEffect(() => {
     const updated = getInitialProfile(currentUser);
@@ -767,6 +787,10 @@ export default function ProfilePage() {
                         ? '⏳ CHỜ THANH TOÁN'
                         : isCancelled
                         ? '✕ ĐÃ HỦY'
+                        : b.status === 'REFUNDED'
+                        ? '↺ ĐÃ HOÀN TIỀN'
+                        : b.status === 'USED'
+                        ? '✓ ĐÃ SỬ DỤNG'
                         : '✕ HẾT HẠN';
 
                       return (
@@ -859,6 +883,33 @@ export default function ProfilePage() {
                               >
                                 <ScanLine size={16} /> Xem vé & Mã vạch soát vé
                               </button>
+                            )}
+
+                            {isConfirmed && b.refundRequestStatus === 'PENDING' && (
+                              <span role="status" style={{ fontSize: '0.82rem', color: '#fbbf24' }}>
+                                Đã gửi yêu cầu hủy vé • Đang chờ rạp xử lý
+                              </span>
+                            )}
+                            {isConfirmed && b.refundRequestStatus === 'REJECTED' && (
+                              <span role="status" style={{ fontSize: '0.82rem', color: '#f87171' }}>
+                                Yêu cầu hủy bị từ chối{b.refundRequestNote ? `: ${b.refundRequestNote}` : ''}
+                              </span>
+                            )}
+                            {isConfirmed && b.refundRequestStatus !== 'PENDING'
+                              && (!b.showtimeStart || Date.parse(b.showtimeStart) > Date.now()) && (
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                onClick={() => handleRequestRefund(b)}
+                                style={{ padding: '7px 14px', fontSize: '0.82rem', color: '#f87171' }}
+                              >
+                                Yêu cầu hủy vé
+                              </button>
+                            )}
+                            {b.status === 'REFUNDED' && (
+                              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                Đã hoàn tiền{b.refundRequestStatus === 'APPROVED' ? ' theo yêu cầu hủy vé của bạn' : ''}
+                              </span>
                             )}
 
                               {isPending && (

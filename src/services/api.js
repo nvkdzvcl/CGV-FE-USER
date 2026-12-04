@@ -486,6 +486,14 @@ export const ApiService = {
     return await request(`/api/v1/bookings/my-pending?showtimeId=${encodeURIComponent(showtimeId)}`);
   },
 
+  /** Gửi yêu cầu hủy vé đã thanh toán; rạp duyệt (hoàn tiền) hoặc từ chối. */
+  requestRefund: async (bookingId, reason) => {
+    return await request(`/api/v1/bookings/${bookingId}/refund-request`, {
+      method: 'POST',
+      body: JSON.stringify({ reason })
+    });
+  },
+
   cancelBooking: async (bookingId) => {
     return await request(`/api/v1/bookings/${bookingId}/cancel`, {
       method: 'PUT'
