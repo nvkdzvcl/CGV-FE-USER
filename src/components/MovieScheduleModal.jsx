@@ -5,8 +5,6 @@ import { realtime, REALTIME_EVENTS } from '../services/realtimeService';
 import CgvAuraLoader from './CgvAuraLoader';
 import ShowtimeCinemaList from './ShowtimeCinemaList';
 import { buildDateOptions, formatTimeVN, slotMatches, FORMAT_FILTERS, MODE_FILTERS } from '../utils/schedule';
-// schedule-modal.css vẫn được trang Rạp dùng cho các nút suất chiếu cũ
-import '../styles/schedule-modal.css';
 import '../styles/schedule-modal-v2.css';
 import toast from '../services/toastService';
 
