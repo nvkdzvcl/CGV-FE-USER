@@ -6,6 +6,8 @@ import SeatPickerModal from './components/SeatPickerModal';
 import MovieScheduleModal from './components/MovieScheduleModal';
 import AuthModal from './components/AuthModal';
 import ToastContainer from './components/ToastContainer';
+import ConfirmDialogHost from './components/ConfirmDialogHost';
+import { confirmDialog } from './services/confirmService';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './hooks/useAuth';
@@ -71,7 +73,12 @@ function AppContent() {
   };
 
   const handleLogout = async () => {
-    if (window.confirm('Bạn có chắc chắn muốn đăng xuất tài khoản?')) {
+    if (await confirmDialog({
+      title: 'Đăng xuất',
+      message: 'Bạn có chắc chắn muốn đăng xuất tài khoản? Ghế đang giữ (nếu có) sẽ được nhả.',
+      confirmText: 'Đăng xuất',
+      cancelText: 'Ở lại',
+    })) {
       try {
         await seatReleaseRef.current?.();
       } catch (err) {
@@ -184,6 +191,7 @@ export default function App() {
           <AppContent />
           {/* ToastContainer phải trong Router để có thể navigate */}
           <ToastContainer />
+          <ConfirmDialogHost />
         </AuthProvider>
       </ErrorBoundary>
     </Router>

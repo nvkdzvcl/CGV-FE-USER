@@ -18,7 +18,6 @@ import {
   Phone,
   Calendar,
   MapPin,
-  Camera,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -34,6 +33,7 @@ import { useAuth } from '../hooks/useAuth';
 import { ApiService } from '../services/api';
 import { updateProfile, changePassword, getMembershipTiers } from '../services/userService';
 import toast from '../services/toastService';
+import { confirmDialog } from '../services/confirmService';
 import TicketDetailModal from '../components/TicketDetailModal';
 import '../styles/profile.css';
 
@@ -229,7 +229,12 @@ export default function ProfilePage({ onOpenAuth }) {
   };
 
   const handleCancelPendingBooking = async (bookingId) => {
-    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn đặt vé này và trả lại ghế?')) return;
+    if (!(await confirmDialog({
+      title: 'Hủy đơn đặt vé',
+      message: 'Bạn có chắc chắn muốn hủy đơn đặt vé này? Ghế sẽ được trả lại cho rạp.',
+      confirmText: 'Hủy đơn',
+      cancelText: 'Giữ đơn',
+    }))) return;
     try {
       if (await checkPaymentAttempt(bookingId) !== 'NONE') {
         toast.warning('Đơn có giao dịch VNPay; cần kiểm tra kết quả trước khi hủy.');
@@ -405,17 +410,10 @@ export default function ProfilePage({ onOpenAuth }) {
       <section className="profile-hero">
         <div className="profile-hero-left">
           <div className="profile-avatar-wrap">
+            {/* Backend chưa lưu ảnh đại diện nên chỉ hiện chữ cái đầu, không có nút đổi ảnh */}
             <div className="profile-avatar">
               <span>{avatarLetter}</span>
             </div>
-            <button
-              type="button"
-              className="profile-avatar-badge"
-              title="Đổi ảnh đại diện"
-              onClick={() => toast.info('Chức năng tải ảnh đại diện sẽ sớm được tích hợp!')}
-            >
-              <Camera size={14} />
-            </button>
           </div>
 
           <div className="profile-hero-info">
