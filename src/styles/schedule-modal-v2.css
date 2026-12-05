@@ -1,0 +1,170 @@
+/* Modal Lịch chiếu (thiết kế mới) */
+
+.sm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  animation: sm-fade 0.18s ease;
+}
+
+@keyframes sm-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.sm-modal {
+  width: min(860px, 100%);
+  max-height: min(88vh, 900px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #111117;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.sm-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.1), rgba(225, 29, 72, 0) 60%);
+}
+
+.sm-poster {
+  width: 52px;
+  height: 76px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  object-fit: cover;
+  background: #1f1f27;
+}
+.sm-poster-empty { display: flex; align-items: center; justify-content: center; color: #71717a; }
+
+.sm-head-info { flex: 1; min-width: 0; }
+.sm-title-row { display: flex; align-items: center; gap: 8px; }
+.sm-title { margin: 0; color: #fff; font-size: 1.15rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.sm-age {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  box-shadow: none !important;
+}
+
+.sm-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; color: #a1a1aa; font-size: 0.82rem; }
+.sm-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.sm-meta svg { color: #f43f5e; }
+
+.sm-close {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d4d4d8;
+  cursor: pointer;
+}
+.sm-close:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+.sm-body { flex: 1; overflow-y: auto; padding: 18px; }
+
+.sm-section-label { margin-bottom: 10px; color: #e4e4e7; font-size: 0.86rem; font-weight: 700; }
+
+.sm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+
+.sm-near {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #1a1a22;
+  color: #e4e4e7;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sm-near:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.35); }
+.sm-near.active { border-color: #22c55e; background: rgba(34, 197, 94, 0.12); color: #4ade80; }
+.sm-near:disabled { opacity: 0.6; cursor: wait; }
+
+.sm-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #1a1a22;
+  color: #a1a1aa;
+}
+.sm-select select {
+  appearance: none;
+  min-width: 150px;
+  padding: 8px 22px 8px 0;
+  border: none;
+  background: transparent;
+  color: #e4e4e7;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+.sm-select select option { background: #1a1a22; color: #e4e4e7; }
+.sm-select-caret { position: absolute; right: 10px; pointer-events: none; }
+
+.sm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  color: #a1a1aa;
+  text-align: center;
+  font-size: 0.88rem;
+}
+.sm-empty svg { opacity: 0.4; }
+.sm-empty strong { color: #fff; font-size: 0.98rem; }
+.sm-error { margin: 0; color: #f87171; }
+
+.sm-reset {
+  margin-top: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .sm-backdrop { padding: 0; align-items: flex-end; }
+  .sm-modal { max-height: 92vh; border-radius: 16px 16px 0 0; }
+  .sm-head { padding: 14px; }
+  .sm-body { padding: 14px; }
+  .sm-select { flex: 1; }
+  .sm-select select { min-width: 0; width: 100%; }
+}

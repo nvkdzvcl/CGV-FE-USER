@@ -1,8 +1,26 @@
 import React, { useState, useEffect, useRef } from "react";
 import { NavLink, useNavigate, useLocation } from "react-router-dom";
-import { Search, Film, User, Crown, Lock, Share2, LogOut, Menu, X, Loader2, Ticket } from "lucide-react";
+import { Search, Film, User, Crown, Lock, Share2, LogOut, Menu, X, Loader2, Ticket, ChevronDown, ChevronRight, Home, Clapperboard, Building2, Gift, UserRound } from "lucide-react";
 import { ApiService } from "../services/api";
 import CgvAuraLoader from "./CgvAuraLoader";
+
+const MOBILE_LINKS = [
+  { to: '/', label: 'Trang chủ', Icon: Home },
+  { to: '/movies', label: 'Phim', sub: 'Đang chiếu & sắp chiếu', Icon: Clapperboard },
+  { to: '/cinemas', label: 'Rạp chiếu', Icon: Building2 },
+  { to: '/promotions', label: 'Ưu đãi & Khuyến mãi', Icon: Gift },
+  { to: '/profile?tab=bookings', label: 'Vé của tôi', Icon: Ticket },
+  { to: '/profile', label: 'Thành viên', Icon: UserRound },
+];
+
+// Bỏ dấu để tìm rạp không phân biệt "Đồng Khởi" / "dong khoi"
+const fold = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+
+const movieYear = (m) => {
+  const raw = m.releaseDate || m.release_date;
+  const y = raw ? new Date(raw).getFullYear() : NaN;
+  return Number.isNaN(y) ? '' : y;
+};
 
 export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -19,6 +37,7 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [allCinemas, setAllCinemas] = useState(null);
 
   // Debounced search qua Elasticsearch API
   useEffect(() => {
@@ -46,6 +65,28 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
 
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  // Danh sách rạp tải một lần khi bắt đầu tìm, rồi lọc tại chỗ
+  useEffect(() => {
+    if (!searchQuery.trim() || allCinemas) return;
+    ApiService.getCinemas()
+      .then(res => setAllCinemas(Array.isArray(res) ? res : (res?.data || [])))
+      .catch(() => setAllCinemas([]));
+  }, [searchQuery, allCinemas]);
+
+  const cinemaResults = (() => {
+    const q = fold(searchQuery.trim());
+    if (!q || !allCinemas) return [];
+    return allCinemas.filter(c => fold(`${c.name} ${c.address}`).includes(q));
+  })();
+  const totalResults = searchResults.length + cinemaResults.length;
+
+  const goTo = (path) => {
+    navigate(path);
+    setIsSearchOpen(false);
+    setSearchQuery('');
+    setMobileMenuOpen(false);
+  };
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -97,17 +138,13 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
       : "U";
 
   const tierLabel = currentUser?.membershipTier?.code || currentUser?.tier || "MEMBER";
-  const spend = Number(currentUser?.total_spend_ytd ?? 0);
 
   return (
     <nav className="navbar">
       <div className="navbar-inner">
         {/* Brand Logo */}
         <NavLink to="/" className="navbar-brand" onClick={() => setMobileMenuOpen(false)}>
-          <div className="brand-icon">
-            <Film size={22} />
-          </div>
-          <span>CGV</span>
+          <span className="brand-logo">CGV</span>
         </NavLink>
 
         {/* Desktop Navigation Links with animated indicator */}
@@ -148,7 +185,7 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
               <input
                 type="text"
                 className="search-input"
-                placeholder="Tìm phim, diễn viên..."
+                placeholder="Tìm phim, diễn viên, rạp..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => {
@@ -168,95 +205,60 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
               )}
             </form>
 
-            {/* Live Search Popup */}
+            {/* Live Search Popup: phim (Elasticsearch) + cụm rạp (lọc tại chỗ) */}
             {isSearchOpen && searchQuery.trim() && (
-              <div className="navbar-search-dropdown">
-                <div className="search-dropdown-header">
-                  <span>Kết quả cho "{searchQuery}"</span>
-                  <span className="search-count">{searchResults.length} phim</span>
-                </div>
-                {isSearching ? (
+              <div className="navbar-search-dropdown nsd">
+                <div className="nsd-head">Kết quả tìm kiếm cho "{searchQuery.trim()}"</div>
+                {isSearching && searchResults.length === 0 ? (
                   <div className="search-loading-state" style={{ padding: '20px 10px', display: 'flex', justifyContent: 'center' }}>
                     <CgvAuraLoader size="sm" text="Đang tìm kiếm..." />
                   </div>
-                ) : searchResults.length === 0 ? (
+                ) : totalResults === 0 ? (
                   <div className="search-empty-state">
                     <Film size={24} style={{ opacity: 0.4, marginBottom: 6 }} />
-                    <p>Không tìm thấy phim phù hợp.</p>
+                    <p>Không tìm thấy phim hoặc rạp phù hợp.</p>
                   </div>
                 ) : (
-                  <div className="search-results-list">
-                    {searchResults.slice(0, 5).map((m) => (
-                      <div
-                        key={m.id}
-                        className="search-result-item"
-                        onClick={() => {
-                          navigate(`/movies/${m.id}`);
-                          setIsSearchOpen(false);
-                          setSearchQuery('');
-                        }}
-                      >
-                        <img
-                          src={m.posterUrl}
-                          alt={m.title}
-                          className="search-result-thumb"
-                        />
-                        <div className="search-result-info">
-                          <div className="search-result-title">{m.title}</div>
-                          <div className="search-result-sub">
-                            {m.ageRating && (
-                              <span className={`age-chip age-${m.ageRating.toLowerCase()}`} style={{ fontSize: '0.65rem', padding: '0 4px' }}>
-                                {m.ageRating}
-                              </span>
-                            )}
-                            <span>{m.durationMinutes || m.duration || 120} phút</span>
-                            {m.genre && <span>• {Array.isArray(m.genre) ? m.genre.slice(0, 2).join(', ') : m.genre}</span>}
-                          </div>
-                        </div>
+                  <>
+                    {searchResults.length > 0 && (
+                      <div className="nsd-group">
+                        <div className="nsd-label">Phim điện ảnh</div>
+                        {searchResults.slice(0, 4).map((m) => (
+                          <button type="button" key={m.id} className="nsd-item" onClick={() => goTo(`/movies/${m.id}`)}>
+                            <img src={m.posterUrl} alt="" className="nsd-thumb" />
+                            <span className="nsd-info">
+                              <span className="nsd-title">{m.title}{movieYear(m) ? ` (${movieYear(m)})` : ''}</span>
+                              {m.ageRating && <span className="nsd-age">{m.ageRating}</span>}
+                            </span>
+                          </button>
+                        ))}
                       </div>
-                    ))}
-
-                    <div
-                      className="search-dropdown-footer"
-                      onClick={() => {
-                        navigate(`/movies?q=${encodeURIComponent(searchQuery.trim())}`);
-                        setIsSearchOpen(false);
-                      }}
+                    )}
+                    {cinemaResults.length > 0 && (
+                      <div className="nsd-group">
+                        <div className="nsd-label">Cụm rạp</div>
+                        {cinemaResults.slice(0, 3).map((c) => (
+                          <button type="button" key={c.id} className="nsd-item is-cinema" onClick={() => goTo(`/cinemas?id=${c.id}`)}>
+                            <span className="nsd-info">
+                              <span className="nsd-title">{c.name}</span>
+                              {c.address && <span className="nsd-sub">{c.address}</span>}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="nsd-footer"
+                      onClick={() => goTo(`/movies?q=${encodeURIComponent(searchQuery.trim())}`)}
                     >
-                      Xem tất cả kết quả cho "{searchQuery}" →
-                    </div>
-                  </div>
+                      Xem tất cả {totalResults} kết quả cho "{searchQuery.trim()}" <ChevronRight size={14} />
+                    </button>
+                  </>
                 )}
               </div>
             )}
           </div>
-
-          {currentUser && (
-            <button
-              type="button"
-              className="quick-tickets-btn"
-              onClick={() => navigate("/profile?tab=bookings")}
-              title="Xem nhanh vé của tôi"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                background: 'rgba(231, 26, 15, 0.12)',
-                border: '1px solid rgba(231, 26, 15, 0.35)',
-                color: '#fff',
-                padding: '6px 14px',
-                borderRadius: 20,
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                marginRight: 6
-              }}
-            >
-              <Ticket size={15} style={{ color: '#e71a0f' }} />
-              <span>Vé của tôi</span>
-            </button>
-          )}
 
           {currentUser ? (
             <div className="user-menu-wrapper" ref={userMenuRef}>
@@ -266,15 +268,10 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
                 title="Xem menu tài khoản"
               >
                 <div className="user-avatar">{avatarLetter}</div>
-                <div className="user-info">
-                  <span className="user-name">
-                    {currentUser.fullName || currentUser.email || "Thành viên"}
-                  </span>
-                  <span className="user-tier">
-                    <Crown size={12} style={{ display: "inline", marginRight: 3 }} />
-                    {tierLabel} • {spend.toLocaleString("vi-VN")}₫
-                  </span>
-                </div>
+                <span className="user-name">
+                  {currentUser.fullName || currentUser.email || "Thành viên"}
+                </span>
+                <ChevronDown size={16} className="user-badge-caret" />
               </div>
 
               {userMenuOpen && (
@@ -293,9 +290,9 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
                       setUserMenuOpen(false);
                       navigate("/profile?tab=bookings");
                     }}
-                    style={{ background: 'rgba(231, 26, 15, 0.08)', fontWeight: 600 }}
+                    style={{ background: 'rgba(225, 29, 72, 0.08)', fontWeight: 600 }}
                   >
-                    <Ticket size={16} style={{ color: '#e71a0f' }} />
+                    <Ticket size={16} style={{ color: '#e11d48' }} />
                     <span style={{ color: '#fff' }}>Vé của tôi (Lịch sử)</span>
                   </button>
 
@@ -320,7 +317,7 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
                     }}
                   >
                     <Crown size={16} />
-                    <span>Hạng thành viên & Điểm</span>
+                    <span>Hạng thành viên</span>
                   </button>
 
                   <button
@@ -411,81 +408,54 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
           </form>
 
           {/* Live Mobile Search Results */}
-          {searchQuery.trim() && searchResults.length > 0 && (
-            <div className="mobile-search-dropdown-list" style={{ marginBottom: 16, background: '#121622', borderRadius: 10, border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-              {searchResults.slice(0, 4).map((m) => (
-                <div
-                  key={m.id}
-                  className="search-result-item"
-                  style={{ padding: '8px 12px', display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer' }}
-                  onClick={() => {
-                    navigate(`/movies/${m.id}`);
-                    setMobileMenuOpen(false);
-                    setSearchQuery('');
-                  }}
-                >
-                  <img src={m.posterUrl} alt={m.title} style={{ width: 36, height: 48, objectFit: 'cover', borderRadius: 4 }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: '#fff', fontSize: '0.85rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.74rem' }}>{m.durationMinutes || 120} phút</div>
-                  </div>
-                </div>
+          {searchQuery.trim() && totalResults > 0 && (
+            <div className="nsd nsd-mobile">
+              {searchResults.slice(0, 3).map((m) => (
+                <button type="button" key={m.id} className="nsd-item" onClick={() => goTo(`/movies/${m.id}`)}>
+                  <img src={m.posterUrl} alt="" className="nsd-thumb" />
+                  <span className="nsd-info">
+                    <span className="nsd-title">{m.title}</span>
+                    {m.ageRating && <span className="nsd-age">{m.ageRating}</span>}
+                  </span>
+                </button>
+              ))}
+              {cinemaResults.slice(0, 2).map((c) => (
+                <button type="button" key={c.id} className="nsd-item is-cinema" onClick={() => goTo(`/cinemas?id=${c.id}`)}>
+                  <span className="nsd-info">
+                    <span className="nsd-title">{c.name}</span>
+                    {c.address && <span className="nsd-sub">{c.address}</span>}
+                  </span>
+                </button>
               ))}
             </div>
           )}
 
           <div className="mobile-nav-links">
-            <NavLink
-              to="/"
-              className={({ isActive }) => `mobile-nav-link ${isActive ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Trang chủ
-            </NavLink>
-            <NavLink
-              to="/movies"
-              className={({ isActive }) => `mobile-nav-link ${isActive ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Phim điện ảnh
-            </NavLink>
-            <NavLink
-              to="/cinemas"
-              className={({ isActive }) => `mobile-nav-link ${isActive ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Cụm rạp CGV
-            </NavLink>
-            <NavLink
-              to="/promotions"
-              className={({ isActive }) => `mobile-nav-link ${isActive ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Ưu đãi & Voucher
-            </NavLink>
-            <NavLink
-              to="/profile"
-              className={({ isActive }) => `mobile-nav-link ${isActive ? "active" : ""}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Thành viên & Điểm
-            </NavLink>
+            {MOBILE_LINKS.map(({ to, label, sub, Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                className={({ isActive }) => `mobile-nav-link ${isActive && !(to === '/profile' && location.search.includes('tab=bookings')) ? 'active' : ''}`}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Icon size={20} />
+                <span>
+                  {label}
+                  {sub && <small>{sub}</small>}
+                </span>
+              </NavLink>
+            ))}
           </div>
 
           <div className="mobile-drawer-footer">
             {currentUser ? (
-              <div className="mobile-user-section">
-                <div className="mobile-user-badge">
-                  <div className="user-avatar">{avatarLetter}</div>
-                  <div className="user-info">
-                    <span className="user-name">
-                      {currentUser.fullName || currentUser.email}
-                    </span>
-                    <span className="user-tier">
-                      <Crown size={12} style={{ display: "inline", marginRight: 3 }} />
-                      {tierLabel} • {spend.toLocaleString("vi-VN")}₫
-                    </span>
-                  </div>
+              <div className="mobile-user-card">
+                <div className="user-avatar">{avatarLetter}</div>
+                <div className="mobile-user-info">
+                  <span className="user-name">{currentUser.fullName || currentUser.email}</span>
+                  {currentUser.email && <span className="mobile-user-email">{currentUser.email}</span>}
+                  <span className="mobile-user-tier"><Crown size={12} /> {tierLabel}</span>
                 </div>
                 <button
                   type="button"
@@ -495,7 +465,7 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
                     onLogout();
                   }}
                 >
-                  <LogOut size={16} />
+                  <LogOut size={14} />
                   Đăng xuất
                 </button>
               </div>

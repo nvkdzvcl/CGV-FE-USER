@@ -1029,7 +1029,7 @@
   .profile-nav-btn.active {
     background: var(--primary-gradient) !important;
     color: #ffffff !important;
-    border-color: rgba(231, 26, 15, 0.45) !important;
+    border-color: rgba(225, 29, 72, 0.45) !important;
     box-shadow: 0 4px 15px var(--primary-glow) !important;
     font-weight: 700 !important;
   }

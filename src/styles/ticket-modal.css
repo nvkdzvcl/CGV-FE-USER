@@ -1,583 +1,182 @@
-/* ─── Ticket Detail Modal & Printable Ticket CSS ─── */
+/* ─── Vé điện tử (thiết kế mới) ─── */
 
 .ticket-modal-backdrop {
-  z-index: 1050;
+  z-index: 2100;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.85);
+  background: rgba(0, 0, 0, 0.82);
   backdrop-filter: blur(8px);
-  overflow-x: hidden;
-}
-
-.ticket-modal-card {
-  width: 100%;
-  max-width: 440px;
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  background: #18191c;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
-  overflow: hidden !important;
-  box-sizing: border-box;
-  animation: ticketModalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes ticketModalIn {
-  from {
-    opacity: 0;
-    transform: scale(0.94) translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.ticket-modal-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 18px;
-  background: #121316;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-sizing: border-box;
-}
-
-.ticket-modal-top-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 0.95rem;
-  color: #fff;
-}
-
-.ticket-modal-top-buttons {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.btn-ticket-print {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(231, 26, 15, 0.15);
-  color: #e71a0f;
-  border: 1px solid rgba(231, 26, 15, 0.3);
-  padding: 5px 12px;
-  border-radius: 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-ticket-print:hover {
-  background: #e71a0f;
-  color: #fff;
-  border-color: #e71a0f;
-}
-
-.btn-ticket-close {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-
-.btn-ticket-close:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-/* ─── Paper Ticket Wrapper (100% no horizontal scroll) ─── */
-.ticket-paper-wrapper {
-  flex: 1;
   overflow-y: auto;
-  overflow-x: hidden !important;
-  box-sizing: border-box;
+}
+
+.tk-wrap {
   width: 100%;
-  padding: 18px 20px;
-  background: #ffffff;
-  color: #1a1a1a;
+  max-width: 470px;
+  max-height: 94vh;
+  overflow-y: auto;
+  border-radius: 18px;
+  animation: tk-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  scrollbar-width: none;
+}
+
+.tk-wrap::-webkit-scrollbar { display: none; }
+
+@keyframes tk-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.tk-card {
   position: relative;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding: 22px 26px 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: #1a1a1f;
+  color: #fff;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7);
 }
 
-.ticket-paper-header {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-}
+.tk-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 
-.cgv-brand-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 2px;
-}
+.tk-brand { display: flex; align-items: center; gap: 14px; }
 
-.cgv-logo-text {
-  background: #e71a0f;
-  color: #ffffff;
+.tk-logo {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.1rem;
   font-weight: 900;
-  font-size: 1.25rem;
-  padding: 2px 7px;
-  border-radius: 4px;
-  letter-spacing: 1px;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  color: #e11d48;
+  line-height: 1;
 }
 
-.cgv-cinemas-text {
-  font-weight: 800;
-  font-size: 0.95rem;
-  color: #1a1a1a;
-  letter-spacing: 2px;
-}
+.tk-brand b { display: block; font-size: 1.05rem; letter-spacing: 0.02em; color: #e4e4e7; font-weight: 600; }
+.tk-brand small { display: block; font-size: 0.72rem; letter-spacing: 0.08em; color: #a1a1aa; }
 
-.ticket-paper-type {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #555555;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-}
+.tk-customer { text-align: right; }
+.tk-customer b { display: block; font-size: 0.95rem; }
+.tk-customer small { display: block; font-size: 0.75rem; color: #a1a1aa; }
 
-.ticket-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 20px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  margin-top: 2px;
-}
+.tk-movie { display: flex; align-items: center; gap: 14px; margin: 18px 0 14px; }
 
-.status-confirmed {
-  background: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #c8e6c9;
-}
+.tk-poster { width: 58px; height: 82px; object-fit: cover; border-radius: 6px; flex-shrink: 0; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
 
-.status-pending {
-  background: #fff8e1;
-  color: #f57f17;
-  border: 1px solid #ffe082;
-}
+.tk-age { flex-shrink: 0; padding: 3px 9px; border-radius: 6px; background: #f59e0b; color: #1a1206; font-size: 0.8rem; font-weight: 800; }
 
-.ticket-dashed-separator {
-  height: 1px;
-  border-top: 1px dashed #d1d5db;
-  margin: 12px 0;
-  width: 100%;
-  box-sizing: border-box;
-}
+.tk-title { margin: 0; font-size: 1.25rem; font-weight: 800; text-transform: uppercase; line-height: 1.25; }
 
-.ticket-customer-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: #f9fafb;
-  padding: 8px 12px;
+.tk-grid { display: grid; grid-template-columns: 1fr 1fr; padding-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+
+.tk-col { display: flex; flex-direction: column; gap: 8px; }
+.tk-col + .tk-col { padding-left: 18px; border-left: 1px solid rgba(255, 255, 255, 0.12); }
+
+.tk-field { font-size: 0.9rem; color: #f4f4f5; line-height: 1.35; }
+.tk-field label { display: block; color: #a1a1aa; font-size: 0.86rem; }
+.tk-seats { color: #fb7185; font-weight: 800; }
+
+.tk-money {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid #f3f4f6;
-  box-sizing: border-box;
-}
-
-.ticket-customer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.84rem;
-}
-
-/* ─── Ticket Body ─── */
-.ticket-body {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.ticket-movie-title {
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: #111827;
-  text-align: center;
-  margin-bottom: 12px;
-  line-height: 1.3;
-}
-
-.ticket-info-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.ticket-info-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.86rem;
-  box-sizing: border-box;
-}
-
-.ticket-info-item.address-item {
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.address-val {
-  font-size: 0.78rem !important;
-  color: #4b5563 !important;
-  line-height: 1.35;
-  text-align: right;
-  flex: 1;
-  word-break: break-word;
-}
-
-.ticket-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: #6b7280;
-  font-size: 0.8rem;
-  flex-shrink: 0;
-}
-
-.ticket-val {
-  font-weight: 600;
-  color: #111827;
-  text-align: right;
-  word-break: break-word;
-}
-
-.ticket-seats-highlight {
-  background: #fee2e2;
-  color: #dc2626;
-  padding: 2px 8px;
-  border-radius: 5px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.16), rgba(16, 185, 129, 0.04));
   font-size: 0.88rem;
+}
+
+.tk-money label { display: block; color: #a1a1aa; font-size: 0.8rem; }
+.tk-money .is-discount { text-align: center; color: #34d399; }
+.tk-money .is-total { text-align: right; }
+.tk-money .is-total label { color: #d4d4d8; }
+.tk-money .is-total b { color: #fb7185; font-size: 1.05rem; }
+.tk-money.is-pending { background: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.04)); }
+.tk-money.is-pending .is-total label { color: #fbbf24; }
+
+/* Đường răng cưa: nét đứt + 2 lỗ bấm hai bên */
+.tk-perf { position: relative; margin: 18px -26px; border-top: 2px dashed rgba(255, 255, 255, 0.3); }
+
+.tk-perf i {
+  position: absolute;
+  top: -15px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #0b0b10;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+.tk-perf i:first-child { left: -15px; clip-path: inset(0 0 0 50%); }
+.tk-perf i:last-child { right: -15px; clip-path: inset(0 50% 0 0); }
+
+.tk-codes { display: flex; flex-direction: column; align-items: center; text-align: center; }
+
+.tk-qr { width: 136px; height: 136px; padding: 6px; border-radius: 4px; background: #fff; image-rendering: pixelated; }
+.tk-qr-empty { background: rgba(255, 255, 255, 0.08); }
+
+.tk-codes .barcode-container { margin-top: 12px; padding: 4px 8px; background: #fff; border-radius: 2px; }
+.tk-codes .barcode-svg { display: block; width: 168px; height: 36px; }
+
+.tk-code-label { margin-top: 12px; color: #a1a1aa; font-size: 0.9rem; }
+
+.tk-code {
+  font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+  font-size: 1.85rem;
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
 }
 
-.ticket-finance-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 4px;
-}
+.tk-hint { margin-top: 2px; color: #a1a1aa; font-size: 0.86rem; font-weight: 600; }
 
-.ticket-finance-label {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #374151;
-}
-
-.ticket-finance-total {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #e71a0f;
-}
-
-.ticket-finance-discount {
-  font-size: 0.78rem;
-  color: #059669;
-  font-weight: 600;
-  text-align: right;
-  margin-top: 2px;
-}
-
-.ticket-code-row {
-  margin-top: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.74rem;
-  color: #9ca3af;
-}
-
-.ticket-code-row code {
-  font-family: monospace;
-  font-weight: 600;
-  color: #4b5563;
-  font-size: 0.72rem;
-  word-break: break-all;
-}
-
-/* ─── Perforated Line (clean no overflow) ─── */
-.ticket-perforated-edge {
-  position: relative;
-  height: 16px;
-  margin: 10px 0;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.perforated-line {
-  width: 100%;
-  height: 1px;
-  border-top: 2px dashed #e5e7eb;
-}
-
-/* ─── Barcode & QR Code Section ─── */
-.ticket-barcode-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding-top: 2px;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.scanner-instruction {
-  display: flex;
+.tk-checked {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #f3f4f6;
-  color: #4b5563;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  text-align: center;
-  width: 100%;
-  justify-content: center;
-  box-sizing: border-box;
-}
-
-.scanner-icon {
-  color: #e71a0f;
-  flex-shrink: 0;
-}
-
-.barcode-wrapper {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  padding: 8px 6px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-.barcode-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.barcode-svg {
-  width: 100%;
-  max-width: 270px;
-  height: 48px;
-  display: block;
-}
-
-.barcode-text {
-  font-family: monospace;
+  margin-top: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
   font-size: 0.8rem;
-  letter-spacing: 1.5px;
-  font-weight: 700;
-  color: #111827;
-  margin-top: 4px;
 }
 
-.qr-wrapper {
-  display: flex;
-  flex-direction: column;
+.tk-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+.tk-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4f4f5;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-.ticket-qr-img {
-  width: 105px;
-  height: 105px;
-  border-radius: 6px;
-  border: 1px solid #e5e7eb;
-  padding: 3px;
-  background: #fff;
-  display: block;
-}
+.tk-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.tk-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.qr-caption {
-  font-size: 0.72rem;
-  color: #6b7280;
-  text-align: center;
-}
+.tk-btn-red { border-color: rgba(225, 29, 72, 0.75); background: rgba(225, 29, 72, 0.06); color: #fb7185; }
+.tk-btn-red:hover { background: rgba(225, 29, 72, 0.16); }
 
-.ticket-disclaimer {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 0.7rem;
-  color: #9ca3af;
-  line-height: 1.35;
-  text-align: center;
-  padding: 0 4px;
-}
-
-/* ─── Footer ─── */
-.ticket-modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 18px;
-  background: #121316;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  box-sizing: border-box;
-}
-
-/* ─── PRINT MEDIA CSS (Căn giữa trang A4, đúng 1 trang, giao diện vé rạp chuyên nghiệp) ─── */
-@media print {
-  @page {
-    size: A4 portrait;
-    margin: 10mm 15mm;
-  }
-
-  html, body {
-    background: #ffffff !important;
-    color: #000000 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-
-  .navbar,
-  .profile-layout,
-  header,
-  footer,
-  .no-print,
-  .ticket-modal-top-bar,
-  .ticket-modal-footer {
-    display: none !important;
-    visibility: hidden !important;
-  }
-
-  /* Đảm bảo đường dẫn DOM tới printable-ticket luôn hiển thị */
-  #root,
-  .profile-page,
-  .ticket-modal-backdrop,
-  .ticket-modal-card {
-    visibility: visible !important;
-    position: static !important;
-    inset: auto !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    background: transparent !important;
-    backdrop-filter: none !important;
-    border: none !important;
-    box-shadow: none !important;
-  }
-
-  #printable-ticket,
-  #printable-ticket * {
-    visibility: visible !important;
-  }
-
-  #printable-ticket {
-    position: relative !important;
-    display: block !important;
-    width: 100% !important;
-    max-width: 440px !important;
-    margin: 10px auto !important;
-    padding: 20px 24px !important;
-    background: #ffffff !important;
-    color: #111827 !important;
-    border: 2px dashed #9ca3af !important;
-    border-radius: 12px !important;
-    box-shadow: none !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    box-sizing: border-box !important;
-  }
-
-  .ticket-paper-header {
-    margin-bottom: 6px !important;
-  }
-
-  .cgv-logo-text {
-    background: #e71a0f !important;
-    color: #ffffff !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .status-confirmed {
-    background: #e8f5e9 !important;
-    color: #166534 !important;
-    border: 1px solid #86efac !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .ticket-customer-section {
-    background: #f9fafb !important;
-    border: 1px solid #e5e7eb !important;
-    padding: 8px 12px !important;
-    margin: 4px 0 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .ticket-movie-title {
-    font-size: 1.3rem !important;
-    color: #000000 !important;
-    margin-bottom: 10px !important;
-  }
-
-  .ticket-seats-highlight {
-    background: #fee2e2 !important;
-    color: #dc2626 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  .barcode-wrapper {
-    border: 1px solid #d1d5db !important;
-    padding: 6px 10px !important;
-  }
-
-  .barcode-svg {
-    max-width: 280px !important;
-    height: 46px !important;
-  }
-
-  .ticket-qr-img {
-    width: 95px !important;
-    height: 95px !important;
-  }
-
-  .scanner-instruction {
-    background: #f3f4f6 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
+@media (max-width: 480px) {
+  .ticket-modal-backdrop { padding: 10px; }
+  .tk-card { padding: 18px 18px 16px; }
+  .tk-perf { margin: 16px -18px; }
+  .tk-title { font-size: 1.05rem; }
+  .tk-money { grid-template-columns: 1fr 1fr; }
+  .tk-money .is-total { grid-column: 1 / -1; text-align: left; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 6px; }
+  .tk-money .is-discount { text-align: right; }
+  .tk-actions { grid-template-columns: 1fr 1fr; }
+  .tk-actions .tk-btn:last-child { grid-column: 1 / -1; }
+  .tk-code { font-size: 1.5rem; }
 }

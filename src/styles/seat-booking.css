@@ -100,11 +100,11 @@
 }
 
 .seat-holding-timer {
-  background: rgba(231, 26, 15, 0.15);
-  border: 1px solid rgba(231, 26, 15, 0.35);
+  background: rgba(225, 29, 72, 0.15);
+  border: 1px solid rgba(225, 29, 72, 0.35);
   padding: 4px 10px;
   border-radius: var(--radius-pill, 9999px);
-  color: var(--primary-hover, #ff3344);
+  color: var(--primary-hover, #f43f5e);
   font-size: 0.8rem;
   font-weight: 700;
   display: flex;
@@ -125,9 +125,9 @@
 .screen-curve {
   width: min(70%, 480px);
   height: 6px;
-  background: linear-gradient(90deg, transparent, rgba(231, 26, 15, 0.85), transparent);
+  background: linear-gradient(90deg, transparent, rgba(225, 29, 72, 0.85), transparent);
   border-radius: 50%;
-  box-shadow: 0 4px 18px var(--primary-glow, rgba(231, 26, 15, 0.5));
+  box-shadow: 0 4px 18px var(--primary-glow, rgba(225, 29, 72, 0.5));
   margin-bottom: 8px;
 }
 .screen-text {

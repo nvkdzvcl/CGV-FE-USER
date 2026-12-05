@@ -29,10 +29,14 @@ async function authRequest(url, options = {}) {
 
   if (!response.ok) {
     // Lấy message từ server nếu có, ngược lại fallback
-    const serverMessage =
+    let serverMessage =
       json?.message ||
       json?.error ||
       `Lỗi máy chủ (${response.status})`;
+    // Kong trả thông báo tiếng Anh khi vượt giới hạn tần suất
+    if (response.status === 429 && /rate limit/i.test(serverMessage)) {
+      serverMessage = 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.';
+    }
     throw new Error(serverMessage);
   }
 
@@ -80,6 +84,49 @@ export async function registerVerify(payload) {
     body: JSON.stringify(payload),
   });
   return res.data; // UserResponse
+}
+
+// ───────────────────────────────────────────────
+// Quên mật khẩu: email → OTP → token dùng một lần → mật khẩu mới
+// ───────────────────────────────────────────────
+
+/**
+ * Bước 1: xin mã OTP. Server luôn trả cùng một thông báo dù email có tài khoản hay không.
+ * @param {string} email
+ * @returns {Promise<{ message: string }>}
+ */
+export async function forgotPasswordInit(email) {
+  const res = await authRequest(`${AUTH_BASE}/forgot-password/init`, {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+  return { message: res.message };
+}
+
+/**
+ * Bước 2: đổi OTP lấy token đặt lại mật khẩu (hiệu lực 10 phút, dùng một lần).
+ * @param {{ email: string, otp: string }} payload
+ * @returns {Promise<{ resetToken: string, expiresIn: number }>}
+ */
+export async function forgotPasswordVerify(payload) {
+  const res = await authRequest(`${AUTH_BASE}/forgot-password/verify`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return res.data;
+}
+
+/**
+ * Bước 3: đặt mật khẩu mới. Mọi phiên đăng nhập cũ của tài khoản sẽ bị đăng xuất.
+ * @param {{ email: string, resetToken: string, newPassword: string }} payload
+ * @returns {Promise<{ message: string }>}
+ */
+export async function forgotPasswordReset(payload) {
+  const res = await authRequest(`${AUTH_BASE}/forgot-password/reset`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return { message: res.message };
 }
 
 /**

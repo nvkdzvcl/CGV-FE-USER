@@ -170,7 +170,7 @@
   background: #141722;
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 12px;
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.85), 0 0 25px rgba(231, 26, 15, 0.25);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.85), 0 0 25px rgba(225, 29, 72, 0.25);
   z-index: 99999;
   overflow: hidden;
   animation: fadeInModal 0.2s ease-out;
@@ -211,7 +211,7 @@
   transition: background 0.15s ease;
 }
 .search-result-item:hover {
-  background: rgba(231, 26, 15, 0.12);
+  background: rgba(225, 29, 72, 0.12);
 }
 
 .search-result-thumb {
@@ -257,7 +257,7 @@
   transition: all 0.2s ease;
 }
 .search-dropdown-footer:hover {
-  background: rgba(231, 26, 15, 0.2);
+  background: rgba(225, 29, 72, 0.2);
   color: #fff;
 }
 
@@ -476,9 +476,9 @@
 }
 .mobile-nav-link:hover,
 .mobile-nav-link.active {
-  background: rgba(231, 26, 15, 0.15);
-  color: #ff3344;
-  border-left: 3px solid #e71a0f;
+  background: rgba(225, 29, 72, 0.15);
+  color: #f43f5e;
+  border-left: 3px solid #e11d48;
 }
 
 .mobile-drawer-footer {
@@ -538,3 +538,156 @@
     padding: 0 16px;
   }
 }
+
+/* ==========================================================================
+   Navbar theo thiết kế mới
+   ========================================================================== */
+.navbar { height: 64px; background: rgba(11, 11, 16, 0.92); }
+
+.brand-logo {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.9rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  color: #e11d48;
+  line-height: 1;
+  text-shadow: 0 0 18px rgba(225, 29, 72, 0.35);
+}
+
+.nav-link { font-size: 0.95rem; }
+.nav-link.active { color: #f43f5e; }
+
+.search-box .search-input {
+  width: 260px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.search-box .search-input:focus { border-color: #e11d48; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18); }
+
+.btn-nav-login {
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  padding: 7px 14px;
+}
+
+.btn-nav-register {
+  background: #e11d48;
+  border-radius: 8px;
+  padding: 8px 16px;
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.35);
+}
+
+.user-badge { gap: 10px; }
+.user-badge .user-name { max-width: 160px; }
+.user-badge-caret { color: #a1a1aa; flex-shrink: 0; }
+
+/* Ô kết quả tìm kiếm: nhóm Phim + Cụm rạp */
+.nsd { width: 380px; background: #18181d; border-color: rgba(255, 255, 255, 0.12); padding-bottom: 4px; }
+
+.nsd-head {
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #d4d4d8;
+}
+
+.nsd-group { padding: 8px 6px 2px; }
+.nsd-group + .nsd-group { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+
+.nsd-label {
+  padding: 2px 10px 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.nsd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nsd-item:hover { background: rgba(255, 255, 255, 0.06); }
+
+.nsd-thumb { width: 40px; height: 56px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+
+.nsd-info { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.nsd-title { color: #f4f4f5; font-size: 0.9rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nsd-sub { color: #a1a1aa; font-size: 0.78rem; line-height: 1.35; }
+.nsd-item.is-cinema .nsd-title { font-weight: 600; }
+
+.nsd-age {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.nsd-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 11px 14px 8px;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: none;
+  color: #f43f5e;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.nsd-footer:hover { color: #fb7185; }
+
+.nsd-mobile { width: auto; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; padding: 4px; }
+
+/* Menu mobile */
+.navbar-mobile-drawer { top: 64px; max-height: calc(100vh - 64px); background: #101016; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+.mobile-nav-link { gap: 14px; border-left: 3px solid transparent; color: #e4e4e7; }
+.mobile-nav-link svg { color: #a1a1aa; flex-shrink: 0; }
+.mobile-nav-link small { display: block; margin-top: 1px; font-size: 0.78rem; font-weight: 400; color: #a1a1aa; }
+.mobile-nav-link:hover,
+.mobile-nav-link.active { background: rgba(225, 29, 72, 0.14); color: #f43f5e; border-left-color: transparent; }
+.mobile-nav-link.active svg { color: #f43f5e; }
+
+.mobile-user-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #1a1a21;
+}
+
+.mobile-user-card .user-avatar { width: 48px; height: 48px; font-size: 1.2rem; grid-row: span 2; }
+.mobile-user-info { display: flex; flex-direction: column; min-width: 0; }
+.mobile-user-info .user-name { font-weight: 800; text-transform: uppercase; }
+.mobile-user-email { color: #a1a1aa; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; }
+.mobile-user-tier { display: inline-flex; align-items: center; gap: 4px; color: #fbbf24; font-size: 0.8rem; }
+.mobile-user-card .btn-mobile-logout { grid-column: 2; justify-self: end; padding: 5px 10px; font-size: 0.78rem; }

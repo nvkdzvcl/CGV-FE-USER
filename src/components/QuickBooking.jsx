@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Ticket, Search, Calendar, Film, MapPin, Clock, ChevronDown, Check } from 'lucide-react';
+import { Calendar, Film, MapPin, Clock, ChevronDown, Check } from 'lucide-react';
 import { ApiService } from '../services/api';
 import toast from '../services/toastService';
 
@@ -314,17 +314,6 @@ export default function QuickBooking({ onSelectBooking }) {
 
   return (
     <form className="quick-booking-container" onSubmit={handleSubmit}>
-      {/* 1. Nhãn Đặt Vé Nhanh */}
-      <div className="quick-booking-label">
-        <Ticket size={22} color="var(--primary)" />
-        <div>
-          <div>Đặt vé nhanh</div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 400 }}>
-            Chọn phim, rạp, suất chiếu
-          </div>
-        </div>
-      </div>
-
       <div className="quick-booking-fields">
         {/* 2. Ô TÌM KIẾM PHIM VỚI ELASTICSEARCH */}
         <div className="qb-field" ref={dropdownRef}>
@@ -463,8 +452,7 @@ export default function QuickBooking({ onSelectBooking }) {
         disabled={!currentSelectedSlot}
         style={{ opacity: currentSelectedSlot ? 1 : 0.6 }}
       >
-        <Search size={16} />
-        Tìm kiếm
+        Chọn ghế
       </button>
     </form>
   );

@@ -1,26 +1,14 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
-import {
-  Clock,
-  Calendar,
-  Globe,
-  Subtitles,
-  Film,
-  Play,
-  Ticket,
-  ChevronRight,
-  Info,
-  Users,
-  Video,
-  MapPin,
-  Share2,
-  AlertTriangle,
-  Layers,
-  Volume2
-} from "lucide-react";
-import { MOVIES, CINEMAS } from "../data/mockData";
+import { Clock, Calendar, Globe, Film, Play, Ticket, ChevronRight, MapPin, Share2, AlertTriangle } from "lucide-react";
+import { MOVIES } from "../data/mockData";
 import { ApiService } from "../services/api";
 import TrailerModal from "../components/TrailerModal";
+import ShowtimeCinemaList from "../components/ShowtimeCinemaList";
+import {
+  buildDateOptions, normalizeFormat, viewingModeLabel, formatTimeVN, slotMatches, FORMAT_FILTERS, MODE_FILTERS
+} from "../utils/schedule";
+import "../styles/movie-detail-v2.css";
 import CgvAuraLoader from "../components/CgvAuraLoader";
 import toast from '../services/toastService';
 
@@ -92,71 +80,10 @@ function getYouTubeEmbedUrl(url) {
   return url;
 }
 
-function generateNextDays(count = 7) {
-  const days = [];
-  const now = new Date();
-  const dayNames = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+const MODE_LABELS = { SUBTITLED: "Phụ đề", DUBBED: "Lồng tiếng", VOICEOVER: "Thuyết minh" };
 
-  for (let i = 0; i < count; i++) {
-    const d = new Date(now);
-    d.setDate(now.getDate() + i);
-
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    const dateStr = `${year}-${month}-${day}`;
-
-    let label = '';
-    if (i === 0) {
-      label = `Hôm nay (${day}.${month})`;
-    } else if (i === 1) {
-      label = `Ngày mai (${day}.${month})`;
-    } else {
-      label = `${dayNames[d.getDay()]} (${day}.${month})`;
-    }
-
-    days.push({
-      dateStr,
-      label,
-      dayNumber: day,
-      dayName: i === 0 ? 'Hôm nay' : (i === 1 ? 'Ngày mai' : dayNames[d.getDay()])
-    });
-  }
-  return days;
-}
-
-function normalizeFormat(fmt) {
-  if (!fmt) return '2D';
-  const upper = fmt.toString().toUpperCase().trim();
-  if (upper === 'FOUR_D' || upper === 'FOUR_DX' || upper === '4DX' || upper.includes('4D')) return '4DX';
-  if (upper === 'IMAX' || upper.includes('IMAX')) return 'IMAX';
-  if (upper === 'THREE_D' || upper === '3D') return '3D';
-  if (upper === 'SCREENX' || upper.includes('SCREEN')) return 'SCREENX';
-  return '2D';
-}
-
-function formatTime(isoString) {
-  if (!isoString) return '';
-  try {
-    const d = new Date(isoString);
-    return d.toLocaleTimeString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone: 'Asia/Ho_Chi_Minh'
-    });
-  } catch {
-    return isoString;
-  }
-}
-
-function getViewingModeLabel(mode, slot) {
-  if (mode === 'DUBBED' || mode === 'LONG_TIENG') return 'Lồng tiếng';
-  if (mode === 'VOICEOVER' || mode === 'THUYET_MINH') return 'Thuyết minh';
-  if (mode === 'SUBTITLED' || mode === 'PHU_DE') return 'Phụ đề';
-  if (slot?.language?.toLowerCase().includes('lồng')) return 'Lồng tiếng';
-  return 'Phụ đề';
-}
+const initials = (name = "") =>
+  name.trim().split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join("").toUpperCase();
 
 export default function MovieDetailPage({ onOpenBooking }) {
   const { id } = useParams();
@@ -165,12 +92,12 @@ export default function MovieDetailPage({ onOpenBooking }) {
   const [posterFailed, setPosterFailed] = useState(false);
 
   // 7 ngày chiếu động
-  const dateOptions = useMemo(() => generateNextDays(7), []);
+  const dateOptions = useMemo(() => buildDateOptions(7), []);
   const [selectedDateObj, setSelectedDateObj] = useState(dateOptions[0]);
 
   // Bộ lọc format & mode
   const [selectedFormat, setSelectedFormat] = useState('ALL');
-  const [selectedMode, setSelectedMode] = useState('ALL'); // 'ALL' | 'SUBTITLED' | 'DUBBED'
+  const [selectedMode, setSelectedMode] = useState('ALL'); // 'ALL' | 'Phụ đề' | 'Lồng tiếng'
 
   const [movie, setMovie] = useState(() => import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true' ? MOVIES.find((m) => m.id === id || m.id === Number(id)) || null : null);
   const [movieError, setMovieError] = useState(null);
@@ -184,24 +111,13 @@ export default function MovieDetailPage({ onOpenBooking }) {
     const list = scheduleData?.cinemas || [];
     if (list.length === 0) return [];
 
-    return list.map(c => {
-      const validSlots = (c.showtimes || []).filter(st => {
-        // Lọc format
-        if (selectedFormat !== 'ALL') {
-          const fmt = normalizeFormat(st.format);
-          if (fmt !== selectedFormat) return false;
-        }
-        // Lọc viewing mode
-        if (selectedMode !== 'ALL') {
-          const modeLabel = getViewingModeLabel(st.viewingMode, st);
-          if (selectedMode === 'DUBBED' && modeLabel !== 'Lồng tiếng') return false;
-          if (selectedMode === 'SUBTITLED' && modeLabel !== 'Phụ đề') return false;
-        }
-        return true;
-      });
-
-      return { ...c, showtimes: validSlots };
-    }).filter(c => c.showtimes.length > 0);
+    return list
+      .map(c => ({
+        ...c,
+        showtimes: (c.showtimes || []).filter(st =>
+          st.status !== 'CANCELLED' && st.status !== 'CLOSED' && slotMatches(st, selectedFormat, selectedMode))
+      }))
+      .filter(c => c.showtimes.length > 0);
   }, [scheduleData, selectedFormat, selectedMode]);
 
   const sortedCasts = useMemo(() => {
@@ -249,7 +165,7 @@ export default function MovieDetailPage({ onOpenBooking }) {
     let isMounted = true;
     setIsLoadingSchedule(true);
 
-    ApiService.getMovieSchedule(movie.id, { date: selectedDateObj.dateStr })
+    ApiService.getMovieSchedule(movie.id, { date: selectedDateObj.iso })
       .then(res => {
         if (isMounted) setScheduleData(res || null);
       })
@@ -262,28 +178,26 @@ export default function MovieDetailPage({ onOpenBooking }) {
       });
 
     return () => { isMounted = false; };
-  }, [movie?.id, selectedDateObj.dateStr]);
+  }, [movie?.id, selectedDateObj.iso]);
 
   if (isLoadingMovie && !movie) {
     return (
-      <div className="movie-detail-container" style={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <CgvAuraLoader text="Đang đồng bộ dữ liệu phim..." />
+      <div className="md-page md-state">
+        <CgvAuraLoader text="Đang tải thông tin phim..." />
       </div>
     );
   }
 
   if (!movie) {
     return (
-      <div className="movie-detail-container" style={{ textAlign: "center", padding: "100px 20px" }}>
-        <Film size={64} style={{ color: "var(--primary)", marginBottom: 16 }} />
-        <h2 style={{ fontSize: "1.8rem", color: "#fff", marginBottom: 10 }}>{movieError ? 'Không tải được phim' : 'Không tìm thấy phim'}</h2>
-        <p style={{ color: "var(--text-muted)", marginBottom: 24 }}>
-          {movieError ? `Lỗi kết nối hoặc máy chủ: ${movieError}` : 'Phim bạn đang tìm kiếm không tồn tại hoặc đã ngừng công chiếu.'}
-        </p>
-        {movieError && <button type="button" className="btn-detail-book" onClick={() => setRetry(current => current + 1)}>Thử lại</button>}
-        <Link to="/movies" className="btn-detail-book" style={{ textDecoration: "none" }}>
-          Quay lại danh mục phim
-        </Link>
+      <div className="md-page md-state">
+        <Film size={56} className="md-state-icon" />
+        <h2>{movieError ? 'Không tải được phim' : 'Không tìm thấy phim'}</h2>
+        <p>{movieError ? `Lỗi kết nối hoặc máy chủ: ${movieError}` : 'Phim bạn tìm không tồn tại hoặc đã ngừng chiếu.'}</p>
+        <div className="md-actions">
+          {movieError && <button type="button" className="md-btn md-btn-red" onClick={() => setRetry(current => current + 1)}>Thử lại</button>}
+          <Link to="/movies" className="md-btn">Về danh sách phim</Link>
+        </div>
       </div>
     );
   }
@@ -291,35 +205,40 @@ export default function MovieDetailPage({ onOpenBooking }) {
   const isNowShowing = movie.showingStatus === "NOW_SHOWING";
   const ageKey = movie.ageRating?.toUpperCase();
   const ageInfo = (ageKey && AGE_CONFIG[ageKey]) || {
-    label: ageKey || "N/A",
+    label: ageKey || "?",
     className: "age-p",
     name: "Chưa có phân loại độ tuổi",
     desc: "Cần kiểm tra phân loại chính thức trước khi đặt vé."
   };
+  const genres = Array.isArray(movie.genre) ? movie.genre : (movie.genre ? [movie.genre] : []);
+  const duration = movie.durationMinutes || movie.duration;
+  const releaseYear = movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : null;
+  const director = sortedCasts.find(c => c.roleType === 'DIRECTOR')?.actorName || movie.director;
+  const leads = sortedCasts.filter(c => c.roleType === 'LEAD').map(c => c.actorName).join(", ") || movie.cast;
+  const modes = (movie.supportedModes || '').split(',').map(m => m.trim()).filter(Boolean);
+  const backdrop = movie.backdropUrl || movie.posterUrl;
 
   const handleShare = async () => {
     if (navigator.share) {
       try {
         await navigator.share({
           title: movie.title,
-          text: `Xem thông tin & lịch chiếu phim ${movie.title} tại cụm rạp CGV Cinema`,
+          text: `Xem thông tin & lịch chiếu phim ${movie.title} tại CGV Cinema`,
           url: window.location.href
         });
       } catch {
-        // user cancelled
+        // người dùng huỷ chia sẻ
       }
     } else {
       navigator.clipboard.writeText(window.location.href);
-      toast.success("Đã sao chép liên kết phim vào clipboard!");
+      toast.success("Đã sao chép liên kết phim!");
     }
   };
 
   const scrollToSection = (tabKey) => {
     setActiveTab(tabKey);
     const elem = document.getElementById(`section-${tabKey}`);
-    if (elem) {
-      elem.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    if (elem) elem.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const embedTrailerUrl = getYouTubeEmbedUrl(movie.trailerYoutubeUrl || movie.trailerUrl);
@@ -336,337 +255,227 @@ export default function MovieDetailPage({ onOpenBooking }) {
       showtimeId: slot.showtimeId || slot.id,
       roomId: slot.roomId,
       date: selectedDateObj.label,
-      dateIso: selectedDateObj.dateStr,
-      timeSlot: formatTime(slot.startTime),
+      dateIso: selectedDateObj.iso,
+      timeSlot: formatTimeVN(slot.startTime),
       format: normalizeFormat(slot.format),
-      viewingMode: getViewingModeLabel(slot.viewingMode, slot),
-      basePrice: slot.basePrice || 85000
+      viewingMode: viewingModeLabel(slot),
+      basePrice: slot.basePrice
     });
   };
 
+  const tabs = [
+    { key: "info", label: "Thông tin phim" },
+    { key: "casts", label: `Diễn viên (${sortedCasts.length})` },
+    ...(embedTrailerUrl ? [{ key: "trailer", label: "Trailer" }] : []),
+    { key: "showtimes", label: "Lịch chiếu" },
+  ];
+
+  const specs = [
+    ["Đạo diễn", director],
+    ["Diễn viên chính", leads],
+    ["Thể loại", genres.join(", ")],
+    ["Thời lượng", duration ? `${duration} phút` : null],
+    ["Khởi chiếu", formatVnDate(movie.releaseDate)],
+    ["Kết thúc dự kiến", formatVnDate(movie.endDate)],
+    ["Ngôn ngữ", movie.language],
+    ["Phụ đề", movie.subtitle],
+    ["Quốc gia", movie.country],
+  ].filter(([, value]) => value);
+
   return (
-    <div className="movie-detail-container">
-      {/* Breadcrumb Navigation */}
-      <div className="movie-detail-breadcrumbs">
-        <Link to="/">Trang chủ</Link>
-        <ChevronRight size={14} />
-        <Link to="/movies">Phim điện ảnh</Link>
-        <ChevronRight size={14} />
-        <span className="current">{movie.title}</span>
-      </div>
+    <div className="md-page">
+      {/* Hero: nền mờ từ ảnh phim */}
+      <section className="md-hero">
+        {backdrop && <div className="md-hero-bg" style={{ backgroundImage: `url(${backdrop})` }} aria-hidden="true" />}
+        <div className="md-hero-shade" aria-hidden="true" />
 
-      {/* Hero Header Section */}
-      <div
-        className="movie-detail-hero"
-        style={{
-          backgroundImage: movie.backdropUrl || movie.posterUrl
-            ? `url(${movie.backdropUrl || movie.posterUrl})`
-            : 'linear-gradient(140deg, #182b36, #0e131c)'
-        }}
-      >
-        <div className="movie-detail-hero-backdrop-overlay" />
+        <div className="md-hero-inner">
+          <nav className="md-crumbs" aria-label="Breadcrumb">
+            <Link to="/">Trang chủ</Link>
+            <ChevronRight size={14} />
+            <Link to="/movies">Phim</Link>
+            <ChevronRight size={14} />
+            <span>{movie.title}</span>
+          </nav>
 
-        <div className="movie-detail-hero-inner">
-          {/* Left Column: Poster & Quick Action */}
-          <div className="movie-detail-poster-card">
-            {movie.posterUrl && !posterFailed ? (
-              <img src={movie.posterUrl} alt={movie.title} className="movie-detail-poster-img" loading="eager"
-                onError={() => setPosterFailed(true)} />
-            ) : (
-              <div className="movie-detail-poster-img movie-poster-placeholder" role="img" aria-label={`Chưa có poster cho ${movie.title}`}>
-                <Film size={34} aria-hidden="true" /><span>{movie.title}</span><small>Chưa có poster</small>
-              </div>
-            )}
-            {embedTrailerUrl && (
-              <button
-                type="button"
-                className="movie-detail-poster-play-btn"
-                onClick={() => setIsTrailerOpen(true)}
-                title="Xem nhanh Trailer HD"
-              >
-                <Play size={28} fill="#fff" />
-              </button>
-            )}
-          </div>
-
-          {/* Right Column: Header Info */}
-          <div className="movie-detail-header-info">
-            <div className="movie-detail-badges-row">
-              <span className={`movie-status-pill ${isNowShowing ? "status-now-showing" : "status-coming-soon"}`}>
-                {isNowShowing ? (
-                  <>
-                    <span className="status-live-dot" />
-                    Đang chiếu tại các rạp
-                  </>
-                ) : (
-                  movie.releaseDate ? `Khởi chiếu: ${formatVnDate(movie.releaseDate)}` : "Sắp chiếu"
-                )}
-              </span>
-
-              {movie.ageRating && (
-                <span className={`movie-age-badge ${ageInfo.className}`} title={ageInfo.name}>
-                  {ageInfo.label} • {ageInfo.name}
-                </span>
-              )}
-            </div>
-
-            <h1 className="movie-detail-title-viet">{movie.title}</h1>
-            {movie.originalTitle && (
-              <h2 className="movie-detail-title-original">{movie.originalTitle}</h2>
-            )}
-
-            {/* Meta Specs Row */}
-            <div className="movie-detail-meta-specs">
-              <span className="movie-detail-meta-item">
-                <Clock size={16} />
-                <strong>{movie.durationMinutes || movie.duration || 120} phút</strong>
-              </span>
-
-              <span className="movie-detail-meta-item">
-                <Calendar size={16} />
-                Khởi chiếu: <strong>{formatVnDate(movie.releaseDate) || "Đang cập nhật"}</strong>
-              </span>
-
-              {movie.language && (
-                <span className="movie-detail-meta-item">
-                  <Globe size={16} />
-                  Ngôn ngữ gốc: <strong>{movie.language}</strong>
-                </span>
-              )}
-
-              {movie.subtitle && (
-                <span className="movie-detail-meta-item">
-                  <Subtitles size={16} />
-                  Phụ đề: <strong>{movie.subtitle}</strong>
-                </span>
-              )}
-
-              {movie.supportedModes && (
-                <span className="movie-detail-meta-item">
-                  <Film size={16} />
-                  Chế độ chiếu:{' '}
-                  {movie.supportedModes.split(',').map((mode, i) => (
-                    <strong key={i} className={`mode-badge-inline mode-${mode.trim().toLowerCase()}`}>
-                      {mode.trim() === 'SUBTITLED' ? 'Phụ đề' : mode.trim() === 'DUBBED' ? 'Lồng tiếng' : 'Thuyết minh'}
-                    </strong>
-                  ))}
-                </span>
-              )}
-            </div>
-
-            {/* Genres Tag List */}
-            {movie.genre && (
-              <div className="movie-detail-genres-list">
-                {(Array.isArray(movie.genre) ? movie.genre : [movie.genre]).map((g, idx) => (
-                  <span key={idx} className="genre-tag-pill">
-                    {g}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="movie-detail-actions">
-              {isNowShowing ? (
-                <button
-                  className="btn-detail-book"
-                  onClick={() => scrollToSection("showtimes")}
-                >
-                  <Ticket size={18} />
-                  Đặt vé ngay
-                </button>
+          <div className="md-hero-row">
+            <div className="md-poster">
+              {movie.posterUrl && !posterFailed ? (
+                <img src={movie.posterUrl} alt={movie.title} loading="eager" onError={() => setPosterFailed(true)} />
               ) : (
-                <button
-                  className="btn-detail-book"
-                  style={{ background: "#333b4d" }}
-                  onClick={() => toast.info("Phim sắp khởi chiếu. Bạn có thể theo dõi fanpage CGV để nhận lịch chiếu sớm nhất!")}
-                >
-                  <Calendar size={18} />
-                  Sắp khởi chiếu {movie.releaseDate ? `(${formatVnDate(movie.releaseDate)})` : ""}
-                </button>
+                <div className="md-poster-empty" role="img" aria-label={`Chưa có poster cho ${movie.title}`}>
+                  <Film size={34} aria-hidden="true" /><span>{movie.title}</span>
+                </div>
               )}
-
               {embedTrailerUrl && (
-                <button
-                  className="btn-detail-trailer"
-                  onClick={() => setIsTrailerOpen(true)}
-                >
-                  <Play size={18} fill="#fff" />
-                  Xem Trailer HD
+                <button type="button" className="md-poster-play" onClick={() => setIsTrailerOpen(true)} aria-label="Xem trailer">
+                  <Play size={26} fill="#fff" />
                 </button>
               )}
+            </div>
 
-              <button className="btn-detail-share" onClick={handleShare} title="Chia sẻ phim này">
-                <Share2 size={18} />
-              </button>
+            <div className="md-info">
+              <div className="md-badges">
+                <span className={`md-status ${isNowShowing ? "is-now" : "is-soon"}`}>
+                  {isNowShowing ? (<><span className="md-live-dot" /> Đang chiếu</>) : "Sắp chiếu"}
+                </span>
+                {movie.ageRating && (
+                  <span className={`md-age ${ageInfo.className}`} title={ageInfo.name}>{ageInfo.label}</span>
+                )}
+              </div>
+
+              <h1 className="md-title">{movie.title}</h1>
+              {(movie.originalTitle || releaseYear) && (
+                <p className="md-original">
+                  {[movie.originalTitle, releaseYear].filter(Boolean).join(" · ")}
+                </p>
+              )}
+
+              <div className="md-meta">
+                {duration && <span><Clock size={15} /> {duration} phút</span>}
+                {movie.releaseDate && <span><Calendar size={15} /> Khởi chiếu {formatVnDate(movie.releaseDate)}</span>}
+                {movie.language && <span><Globe size={15} /> {movie.language}</span>}
+                {movie.country && <span><MapPin size={15} /> {movie.country}</span>}
+              </div>
+
+              {genres.length > 0 && (
+                <div className="md-genres">
+                  {genres.map((g) => <span key={g} className="md-genre">{g}</span>)}
+                </div>
+              )}
+
+              {movie.synopsis && <p className="md-synopsis">{movie.synopsis}</p>}
+
+              <div className="md-actions">
+                {isNowShowing ? (
+                  <button type="button" className="md-btn md-btn-red" onClick={() => scrollToSection("showtimes")}>
+                    <Ticket size={18} /> Đặt vé ngay
+                  </button>
+                ) : (
+                  <button type="button" className="md-btn md-btn-muted" disabled>
+                    <Calendar size={18} /> Khởi chiếu {formatVnDate(movie.releaseDate) || "sắp tới"}
+                  </button>
+                )}
+                {embedTrailerUrl && (
+                  <button type="button" className="md-btn" onClick={() => setIsTrailerOpen(true)}>
+                    <Play size={17} fill="currentColor" /> Xem trailer
+                  </button>
+                )}
+                <button type="button" className="md-btn md-btn-icon" onClick={handleShare} aria-label="Chia sẻ phim">
+                  <Share2 size={18} />
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Nav Tabs */}
-      <nav className="movie-detail-nav-bar">
-        <div
-          className={`movie-detail-nav-tab ${activeTab === "info" ? "active" : ""}`}
-          onClick={() => scrollToSection("info")}
-        >
-          Thông tin chi tiết
+      {/* Thanh tab dính */}
+      <nav className="md-tabs" aria-label="Mục nội dung">
+        <div className="md-tabs-inner">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={`md-tab ${activeTab === t.key ? "active" : ""}`}
+              onClick={() => scrollToSection(t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-        <div
-          className={`movie-detail-nav-tab ${activeTab === "casts" ? "active" : ""}`}
-          onClick={() => scrollToSection("casts")}
-        >
-          Diễn viên & Đạo diễn ({sortedCasts.length})
-        </div>
-        <div
-          className={`movie-detail-nav-tab ${activeTab === "trailer" ? "active" : ""}`}
-          onClick={() => scrollToSection("trailer")}
-        >
-          Trailer chính thức
-        </div>
-        {isNowShowing && (
-          <div
-            className={`movie-detail-nav-tab ${activeTab === "showtimes" ? "active" : ""}`}
-            onClick={() => scrollToSection("showtimes")}
-          >
-            Lịch chiếu & Đặt vé
-          </div>
-        )}
       </nav>
 
-      {/* Main Content Layout */}
-      <div className="movie-detail-main">
-        {/* Left Primary Column */}
-        <div className="movie-detail-primary">
-          {/* Section 1: Synopsis */}
-          <section id="section-info" className="detail-section-card">
-            <h3 className="detail-section-title">
-              <Info size={20} />
-              Tóm tắt nội dung kịch bản
-            </h3>
-            <p className="movie-synopsis-text">
-              {movie.synopsis || "Thông tin nội dung kịch bản đang được cập nhật."}
-            </p>
+      <div className="md-body">
+        <div className="md-main">
+          <section id="section-info" className="md-card">
+            <h3 className="md-card-title">Nội dung phim</h3>
+            <p className="md-text">{movie.synopsis || "Nội dung phim đang được cập nhật."}</p>
           </section>
 
-          {/* Section 2: Movie Casts & Director */}
-          <section id="section-casts" className="detail-section-card">
-            <h3 className="detail-section-title">
-              <Users size={20} />
-              Dàn diễn viên & Đạo diễn
-            </h3>
-
+          <section id="section-casts" className="md-card">
+            <h3 className="md-card-title">Diễn viên &amp; Đạo diễn</h3>
             {sortedCasts.length > 0 ? (
-              <div className="movie-casts-grid">
+              <div className="md-casts">
                 {sortedCasts.map((cast) => (
-                  <div key={cast.id} className="movie-cast-item">
-                    <div className="movie-cast-avatar-wrapper">
-                      <img
-                        src={cast.avatarUrl || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop"}
-                        alt={cast.actorName}
-                        className="movie-cast-avatar"
-                        loading="lazy"
-                      />
+                  <div key={cast.id} className="md-cast">
+                    <div className="md-cast-avatar">
+                      {cast.avatarUrl ? (
+                        <img src={cast.avatarUrl} alt={cast.actorName} loading="lazy" />
+                      ) : (
+                        <span aria-hidden="true">{initials(cast.actorName)}</span>
+                      )}
                     </div>
-                    <div className="movie-cast-name">{cast.actorName}</div>
-                    <div className="movie-cast-character">{cast.characterName || "Vai diễn"}</div>
-                    {cast.roleType && (
-                      <span className="movie-cast-role-badge">
-                        {ROLE_LABELS[cast.roleType] || cast.roleType}
-                      </span>
-                    )}
+                    <div className="md-cast-name">{cast.actorName}</div>
+                    <div className="md-cast-role">
+                      {cast.roleType === 'DIRECTOR' ? 'Đạo diễn' : (cast.characterName || ROLE_LABELS[cast.roleType] || 'Diễn viên')}
+                    </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p style={{ color: "#94a3b8" }}>Thông tin dàn diễn viên đang được cập nhật.</p>
+              <p className="md-muted">Thông tin diễn viên đang được cập nhật.</p>
             )}
           </section>
 
-          {/* Section 3: Official Trailer with 1080p Embed */}
           {embedTrailerUrl && (
-            <section id="section-trailer" className="detail-section-card">
-              <h3 className="detail-section-title">
-                <Video size={20} />
-                Trailer chính thức (Full HD 1080p)
-              </h3>
-              <div className="inline-trailer-wrapper" style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
+            <section id="section-trailer" className="md-card">
+              <h3 className="md-card-title">Trailer chính thức</h3>
+              <div className="md-trailer">
                 <iframe
                   src={embedTrailerUrl}
                   title={`Trailer ${movie.title}`}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
-                  style={{
-                    position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none'
-                  }}
                 />
               </div>
             </section>
           )}
 
-          {/* Section 4: Showtimes Schedule — Real API + Responsive Grid */}
-          <section id="section-showtimes" className="detail-section-card">
-            <h3 className="detail-section-title">
-              <Calendar size={20} />
-              Lịch chiếu tại các cụm rạp CGV
-            </h3>
+          <section id="section-showtimes" className="md-card">
+            <h3 className="md-card-title">Lịch chiếu</h3>
 
             {isNowShowing ? (
-              <div className="movie-showtime-schedule">
-                {/* 1. Dynamic Date Tabs */}
-                <div className="schedule-date-pills" style={{ overflowX: 'auto', paddingBottom: 8 }}>
+              <>
+                <div className="stl-dates" role="tablist" aria-label="Chọn ngày chiếu">
                   {dateOptions.map((d) => (
                     <button
-                      key={d.dateStr}
-                      className={`schedule-date-pill ${selectedDateObj.dateStr === d.dateStr ? "active" : ""}`}
+                      key={d.iso}
+                      type="button"
+                      role="tab"
+                      aria-selected={selectedDateObj.iso === d.iso}
+                      className={`stl-date ${selectedDateObj.iso === d.iso ? "active" : ""}`}
                       onClick={() => setSelectedDateObj(d)}
                     >
-                      {d.label}
+                      <span className="stl-date-name">{d.shortName}</span>
+                      <span className="stl-date-day">{d.day}</span>
+                      <span className="stl-date-month">Th{d.month}</span>
                     </button>
                   ))}
                 </div>
 
-                {/* 2. Format & Mode Filter Bar */}
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '16px 0 20px 0', alignItems: 'center' }}>
-                  {/* Format Pills */}
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Định dạng:</span>
-                    {['ALL', '2D', '3D', 'IMAX', '4DX'].map(fmt => (
+                <div className="stl-filters">
+                  <div className="stl-filter">
+                    <span className="stl-filter-label">Định dạng</span>
+                    {FORMAT_FILTERS.map((fmt) => (
                       <button
                         key={fmt}
                         type="button"
-                        className={`format-pill ${selectedFormat === fmt ? 'active' : ''}`}
+                        className={`stl-chip ${selectedFormat === fmt ? "active" : ""}`}
                         onClick={() => setSelectedFormat(fmt)}
-                        style={{
-                          padding: '4px 10px', fontSize: '0.75rem', borderRadius: 6,
-                          border: selectedFormat === fmt ? '1px solid var(--primary)' : '1px solid rgba(255,255,255,0.1)',
-                          background: selectedFormat === fmt ? 'var(--primary)' : 'rgba(255,255,255,0.05)',
-                          color: '#fff', cursor: 'pointer', fontWeight: 700
-                        }}
                       >
                         {fmt === 'ALL' ? 'Tất cả' : fmt}
                       </button>
                     ))}
                   </div>
-
-                  {/* Viewing Mode Pills (Text only, no emoji) */}
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginLeft: 'auto' }}>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Hình thức:</span>
-                    {[
-                      { id: 'ALL', label: 'Tất cả' },
-                      { id: 'SUBTITLED', label: 'Phụ đề' },
-                      { id: 'DUBBED', label: 'Lồng tiếng' }
-                    ].map(mode => (
+                  <div className="stl-filter">
+                    <span className="stl-filter-label">Hình thức</span>
+                    {MODE_FILTERS.map((mode) => (
                       <button
                         key={mode.id}
                         type="button"
+                        className={`stl-chip ${selectedMode === mode.id ? "active" : ""}`}
                         onClick={() => setSelectedMode(mode.id)}
-                        style={{
-                          padding: '4px 10px', fontSize: '0.75rem', borderRadius: 6,
-                          border: selectedMode === mode.id ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
-                          background: selectedMode === mode.id ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.05)',
-                          color: selectedMode === mode.id ? '#38bdf8' : '#cbd5e1', cursor: 'pointer', fontWeight: 600
-                        }}
                       >
                         {mode.label}
                       </button>
@@ -674,231 +483,76 @@ export default function MovieDetailPage({ onOpenBooking }) {
                   </div>
                 </div>
 
-                {/* 3. Schedule Content */}
                 {isLoadingSchedule ? (
-                  <div style={{ padding: '50px 20px', display: 'flex', justifyContent: 'center' }}>
-                    <CgvAuraLoader size="md" text="Đang tải lịch chiếu từ hệ thống CGV..." />
-                  </div>
+                  <div className="md-empty"><CgvAuraLoader size="md" text="Đang tải lịch chiếu..." /></div>
                 ) : filteredCinemas.length === 0 ? (
-                  <div className="schedule-empty-box" style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                    <Film size={36} style={{ opacity: 0.35, margin: '0 auto 10px' }} />
-                    <h4 style={{ color: '#fff', marginBottom: 6 }}>Không có suất chiếu phù hợp</h4>
-                    <p style={{ fontSize: '0.86rem' }}>
-                      Vui lòng thử chọn ngày chiếu khác hoặc thay đổi bộ lọc định dạng / hình thức.
-                    </p>
+                  <div className="md-empty">
+                    <Film size={34} />
+                    <strong>Không có suất chiếu phù hợp</strong>
+                    <span>Thử chọn ngày khác hoặc đổi bộ lọc định dạng / hình thức.</span>
+                    {(selectedFormat !== 'ALL' || selectedMode !== 'ALL') && (
+                      <button type="button" className="md-btn md-btn-small" onClick={() => { setSelectedFormat('ALL'); setSelectedMode('ALL'); }}>
+                        Bỏ bộ lọc
+                      </button>
+                    )}
                   </div>
                 ) : (
-                  filteredCinemas.map((cinema) => (
-                    <div key={cinema.cinemaId || cinema.id} className="schedule-cinema-card" style={{ marginBottom: 20 }}>
-                      <div className="schedule-cinema-head" style={{ marginBottom: 14 }}>
-                        <div>
-                          <div className="schedule-cinema-name" style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff' }}>
-                            {cinema.cinemaName || cinema.name}
-                          </div>
-                          <div className="schedule-cinema-addr" style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                            <MapPin size={13} color="var(--primary)" />
-                            {cinema.address}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Responsive Grid of Showtime Slots */}
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-                        gap: 10
-                      }}>
-                        {cinema.showtimes.map((slot) => {
-                          const fmt = normalizeFormat(slot.format);
-                          const modeLabel = getViewingModeLabel(slot.viewingMode, slot);
-                          const isDub = modeLabel === 'Lồng tiếng';
-
-                          return (
-                            <button
-                              key={slot.showtimeId || slot.id}
-                              type="button"
-                              onClick={() => handleSlotClick(cinema, slot)}
-                              style={{
-                                background: '#131826',
-                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                                borderRadius: 10,
-                                padding: '10px 8px',
-                                color: '#fff',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                gap: 4,
-                                transition: 'all 0.2s'
-                              }}
-                              onMouseEnter={e => {
-                                e.currentTarget.style.borderColor = 'var(--primary)';
-                                e.currentTarget.style.background = 'rgba(231, 26, 15, 0.12)';
-                                e.currentTarget.style.transform = 'translateY(-2px)';
-                              }}
-                              onMouseLeave={e => {
-                                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.1)';
-                                e.currentTarget.style.background = '#131826';
-                                e.currentTarget.style.transform = 'none';
-                              }}
-                            >
-                              <span style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff' }}>
-                                {formatTime(slot.startTime)}
-                              </span>
-
-                              <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                                <span style={{
-                                  fontSize: '0.68rem', fontWeight: 700, padding: '1px 5px',
-                                  borderRadius: 4, background: 'rgba(255,255,255,0.1)', color: '#cbd5e1'
-                                }}>
-                                  {fmt}
-                                </span>
-                                <span style={{
-                                  fontSize: '0.68rem', fontWeight: 600, padding: '1px 5px',
-                                  borderRadius: 4,
-                                  background: isDub ? 'rgba(245, 158, 11, 0.16)' : 'rgba(59, 130, 246, 0.16)',
-                                  color: isDub ? '#fbbf24' : '#60a5fa'
-                                }}>
-                                  {modeLabel}
-                                </span>
-                              </div>
-
-                              <span style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: 2 }}>
-                                {slot.availableSeats != null ? `${slot.availableSeats} ghế` : 'Còn vé'}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))
+                  <ShowtimeCinemaList cinemas={filteredCinemas} onSelect={handleSlotClick} />
                 )}
-              </div>
+              </>
             ) : (
-              <div style={{ padding: '30px 0', textAlign: 'center', color: '#94a3b8' }}>
-                <p>Phim hiện chưa mở bán suất chiếu chính thức.</p>
+              <div className="md-empty">
+                <Calendar size={34} />
+                <strong>Phim chưa mở bán vé</strong>
+                <span>
+                  {movie.releaseDate ? `Phim khởi chiếu ngày ${formatVnDate(movie.releaseDate)}. ` : ''}
+                  Lịch chiếu sẽ hiển thị tại đây khi có suất chiếu.
+                </span>
               </div>
             )}
           </section>
         </div>
 
-        {/* Right Sidebar Specs */}
-        <aside className="movie-detail-sidebar">
-          {/* Movie Specs Card */}
-          <div className="detail-section-card">
-            <h3 className="detail-section-title">
-              <Film size={20} />
-              Thông số kĩ thuật
-            </h3>
-
-            <div className="movie-specs-list">
-              <div className="spec-item">
-                <span className="spec-label">Đạo diễn</span>
-                <span className="spec-value">
-                  {sortedCasts.find(c => c.roleType === 'DIRECTOR')?.actorName || movie.director || "Đang cập nhật"}
-                </span>
-              </div>
-
-              <div className="spec-item">
-                <span className="spec-label">Diễn viên chính</span>
-                <span className="spec-value">
-                  {sortedCasts.filter(c => c.roleType === 'LEAD').map(c => c.actorName).join(", ") || movie.cast || "Đang cập nhật"}
-                </span>
-              </div>
-
-              <div className="spec-item">
-                <span className="spec-label">Thể loại</span>
-                <span className="spec-value">{Array.isArray(movie.genre) ? movie.genre.join(", ") : (movie.genre || "Điện ảnh")}</span>
-              </div>
-
-              <div className="spec-item">
-                <span className="spec-label">Thời lượng</span>
-                <span className="spec-value">{movie.durationMinutes || movie.duration || 120} phút</span>
-              </div>
-
-              <div className="spec-item">
-                <span className="spec-label">Khởi chiếu</span>
-                <span className="spec-value">{formatVnDate(movie.releaseDate) || "Đang cập nhật"}</span>
-              </div>
-
-              {movie.endDate && (
-                <div className="spec-item">
-                  <span className="spec-label">Kết thúc dự kiến</span>
-                  <span className="spec-value">{formatVnDate(movie.endDate)}</span>
+        <aside className="md-aside">
+          <div className="md-card">
+            <h3 className="md-card-title">Thông tin phim</h3>
+            <dl className="md-specs">
+              {specs.map(([label, value]) => (
+                <div key={label} className="md-spec">
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+              {modes.length > 0 && (
+                <div className="md-spec">
+                  <dt>Hình thức</dt>
+                  <dd className="md-mode-list">
+                    {modes.map((m) => <span key={m} className="md-mode">{MODE_LABELS[m] || m}</span>)}
+                  </dd>
                 </div>
               )}
+            </dl>
+          </div>
 
-              <div className="spec-item">
-                <span className="spec-label">Ngôn ngữ gốc</span>
-                <span className="spec-value">{movie.language || "Tiếng Anh"}</span>
-              </div>
-
-              <div className="spec-item">
-                <span className="spec-label">Phụ đề</span>
-                <span className="spec-value">{movie.subtitle || "Tiếng Việt"}</span>
-              </div>
-
-              {movie.supportedModes && (
-                <div className="spec-item">
-                  <span className="spec-label">Chế độ xem</span>
-                  <span className="spec-value">
-                    {movie.supportedModes.split(',').map((mode, idx) => (
-                      <span
-                        key={idx}
-                        style={{
-                          display: 'inline-block',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          padding: '2px 7px',
-                          borderRadius: 4,
-                          marginRight: 4,
-                          background: mode.trim() === 'DUBBED' ? 'rgba(245, 158, 11, 0.16)' : 'rgba(59, 130, 246, 0.16)',
-                          color: mode.trim() === 'DUBBED' ? '#fbbf24' : '#60a5fa'
-                        }}
-                      >
-                        {mode.trim() === 'DUBBED' ? 'Lồng tiếng' : mode.trim() === 'SUBTITLED' ? 'Phụ đề' : 'Thuyết minh'}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-              )}
-
-              {movie.country && (
-                <div className="spec-item">
-                  <span className="spec-label">Quốc gia</span>
-                  <span className="spec-value">{movie.country}</span>
-                </div>
-              )}
+          <div className={`md-agebox ${ageInfo.className}-box`}>
+            <span className={`md-age md-age-lg ${ageInfo.className}`}>{ageInfo.label}</span>
+            <div>
+              <strong>{ageInfo.name}</strong>
+              <p>{ageInfo.desc}</p>
             </div>
           </div>
 
-          {/* Age Rating Warning Notice */}
-          <div className="age-rating-guide-box">
-            <span className={`age-chip ${ageInfo.className}`}>{ageInfo.label}</span>
-            <div className="age-rating-guide-text">
-              <strong style={{ color: "#fff", display: "block", marginBottom: 4 }}>
-                {ageInfo.name}
-              </strong>
-              {ageInfo.desc}
-            </div>
-          </div>
-
-          {/* Cinema Policy Guide */}
-          <div className="detail-section-card" style={{ padding: 18 }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 8, color: "#f59e0b" }}>
-              <AlertTriangle size={18} />
-              <strong style={{ fontSize: "0.9rem" }}>Lưu ý khi xem phim</strong>
-            </div>
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.82rem", color: "#94a3b8", lineHeight: 1.6 }}>
+          <div className="md-card md-notes">
+            <h3 className="md-card-title"><AlertTriangle size={17} /> Lưu ý khi xem phim</h3>
+            <ul>
               <li>Vui lòng đến trước giờ chiếu ít nhất 15 phút để nhận vé.</li>
-              <li>Không mang thức ăn, nước uống từ ngoài vào rạp chiếu.</li>
-              <li>Xuất trình giấy tờ tùy thân có dán ảnh để xác minh độ tuổi quy định.</li>
+              <li>Không mang thức ăn, nước uống từ bên ngoài vào rạp.</li>
+              <li>Mang giấy tờ tùy thân có ảnh để xác minh độ tuổi khi được yêu cầu.</li>
             </ul>
           </div>
         </aside>
       </div>
 
-      {/* Trailer Modal Popup (1080p) */}
       {isTrailerOpen && embedTrailerUrl && (
         <TrailerModal
           isOpen={isTrailerOpen}

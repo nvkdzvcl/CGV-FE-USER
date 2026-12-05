@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { X, Clock, Check, Tag, ChevronDown, ChevronUp, Ticket, Gift, AlertCircle, Info } from 'lucide-react';
+import { X, Clock, Check, Tag, ChevronDown, ChevronUp, Ticket, Gift, AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, Lock, MoveHorizontal } from 'lucide-react';
+import '../styles/seat-picker.css';
 import { ApiService } from '../services/api';
 import { realtime, REALTIME_EVENTS } from '../services/realtimeService';
 import { useSeatSocket } from '../hooks/useSeatSocket';
@@ -10,8 +11,24 @@ const DEFAULT_ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const DEFAULT_COLS = 10;
 
 function formatVnd(num) {
-  return Number(num || 0).toLocaleString('vi-VN') + 'đ';
+  return Number(num || 0).toLocaleString('vi-VN') + ' đ';
 }
+
+// 85000 -> "85k" ; 150000 -> "150k" (chú thích gọn trên mobile)
+function formatCompact(num) {
+  const v = Number(num || 0);
+  return v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`;
+}
+
+const AGE_MIN = { T13: 13, T16: 16, T18: 18 };
+const SEAT_TYPE_LABEL = { normal: 'Vé Thường', vip: 'Vé VIP', sweetbox: 'Ghế Đôi' };
+const SEAT_STATUS_LABEL = {
+  available: 'còn trống',
+  selected: 'đang chọn',
+  holding: 'người khác đang giữ',
+  booked: 'đã bán',
+  maintenance: 'đang bảo trì',
+};
 
 function generateDefaultSeats(basePrice = 85000, surcharges = {}, rows = DEFAULT_ROWS, cols = DEFAULT_COLS) {
   const map = {};
@@ -403,7 +420,9 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
 
           let currentStatus = 'available';
           const sIdStr = String(s.id);
-          if (bookedSet.has(sIdStr) || s.isActive === false) {
+          if (s.isActive === false) {
+            currentStatus = 'maintenance';
+          } else if (bookedSet.has(sIdStr)) {
             currentStatus = 'booked';
           } else if (locksSet.has(sIdStr)) {
             if (!selectedSeatIdsRef.current.includes(id)) {
@@ -436,6 +455,13 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
   }, [activeShowtime, bookingContext, basePrice, seatTypeSurcharges, showtimeId, seatLoadRetry]);
 
   const selectedSeatIdsRef = useRef(selectedSeatIds);
+  // Màn hình hẹp: cuộn sơ đồ ghế về giữa để thấy màn chiếu và lối đi
+  const mapScrollRef = useRef(null);
+  useEffect(() => {
+    const el = mapScrollRef.current;
+    if (!el || isLoadingSeats) return;
+    el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2);
+  }, [isLoadingSeats, seatsPerRow]);
   const seatsRef = useRef(seats);
   const showtimeIdRef = useRef(showtimeId);
   const successOrderRef = useRef(successOrder);
@@ -626,8 +652,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
 
     // Nếu ghế chưa chọn: kiểm tra xem ghế đã bị người khác mua hoặc giữ chưa
     if (!isSelected) {
-      if (seat.status === 'booked') return;
-      if (seat.status === 'holding') return;
+      if (['booked', 'holding', 'maintenance'].includes(seat.status)) return;
     }
 
     const seatDbId = seat.dbId;
@@ -859,515 +884,336 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
   };
 
   const movieTitle = bookingContext?.movie?.title || bookingContext?.movie?.movieTitle || 'CGV Cinema';
-  const cinemaName = bookingContext?.cinema?.name || bookingContext?.cinema?.cinemaName || 'CGV Cinema';
+  const cinemaName = bookingContext?.cinema?.name || bookingContext?.cinema?.cinemaName || activeShowtime?.roomResponse?.cinemaResponse?.name || '';
   const ageRating = bookingContext?.movie?.ageRating;
+  const ageMin = AGE_MIN[String(ageRating || '').toUpperCase()];
+  const posterUrl = bookingContext?.movie?.posterUrl || activeShowtime?.movieResponse?.posterUrl || '';
+  const stInfo = { ...(activeShowtime || {}), ...(bookingContext?.showtime || {}) };
+  const roomName = stInfo.roomName || activeShowtime?.roomResponse?.name || bookingContext?.room?.name || '';
+  const formatLabel = stInfo.format || activeShowtime?.roomResponse?.format || '';
+  const modeText = `${stInfo.viewingMode || ''} ${stInfo.subtitleLanguage || ''}`;
+  const modeLabel = /lồng|dub/i.test(modeText) ? 'Lồng tiếng' : (modeText.trim() ? 'Phụ đề' : '');
+  const whenLabel = [bookingContext?.timeSlot, bookingContext?.date].filter(Boolean).join(', ');
+  const subtitleLine = [cinemaName, roomName, formatLabel, modeLabel, whenLabel].filter(Boolean).join(' · ');
+
+  const columns = Array.from({ length: seatsPerRow }, (_, i) => i + 1);
+  // Ghép ghế đôi theo từng cặp liền nhau trong hàng (không dựa vào số chẵn/lẻ)
+  const pairRole = {};
+  gridRows.forEach(row => {
+    let open = null;
+    columns.forEach(num => {
+      const id = `${row}${num}`;
+      if (seats[id]?.type !== 'sweetbox') { open = null; return; }
+      if (open) { pairRole[open] = 'pair-l'; pairRole[id] = 'pair-r'; open = null; } else open = id;
+    });
+  });
+  const typesInRoom = new Set(Object.values(seats).map(s => s.type));
+  const legendTypes = [
+    { type: 'normal', label: 'Ghế Thường', short: 'Thường', price: normalPrice },
+    { type: 'vip', label: 'Ghế VIP', short: 'VIP', price: vipPrice },
+    { type: 'sweetbox', label: 'Ghế Đôi', short: 'Đôi', price: sweetboxPrice },
+  ].filter(t => typesInRoom.size === 0 || typesInRoom.has(t.type));
+
+  // "2x Vé VIP · 220.000 đ" cho từng loại ghế đang chọn
+  const selectedBreakdown = Object.values(selectedSeatIds.reduce((acc, id) => {
+    const s = seats[id];
+    const type = s?.type || 'normal';
+    acc[type] = acc[type] || { type, count: 0, sum: 0 };
+    acc[type].count += 1;
+    acc[type].sum += s?.price || normalPrice;
+    return acc;
+  }, {})).map(g => `${g.count}x ${SEAT_TYPE_LABEL[g.type] || 'Vé'} · ${formatVnd(g.sum)}`).join(' + ');
+
+  const shownTotal = pendingCheckout ? pendingCheckout.finalAmount : finalTotal;
+  const submitDisabled = (!pendingCheckout && selectedSeatIds.length === 0) || isCheckingOut || checkoutLoading
+    || !!checkoutError || (!pendingCheckout && isMaintenanceRoom) || isLoadingSeats || !!seatLoadError;
+
+  const voucherReason = (v) => {
+    const minVal = Number(v.minOrderValue || 0);
+    if (rawTotal === 0) return 'Chọn ghế để dùng';
+    if (minVal > rawTotal) return `Cần thêm ${formatVnd(minVal - rawTotal)}`;
+    return '';
+  };
+
+  const renderSeat = (row, num) => {
+    const id = `${row}${num}`;
+    const s = seats[id];
+    if (!s) return <span key={id} className="sp-gap" aria-hidden="true" />;
+    const isSelected = selectedSeatIds.includes(id);
+    const status = isSelected ? 'selected' : (s.status || 'available');
+    const pair = pairRole[id] || '';
+    const blocked = !isSelected && ['booked', 'holding', 'maintenance'].includes(status);
+    let content = null;
+    if (status === 'booked') content = <X size={14} strokeWidth={1.6} />;
+    else if (status === 'maintenance') content = <Lock size={12} />;
+    else if (isSelected || s.type !== 'normal') content = id;
+    return (
+      <button
+        key={id}
+        type="button"
+        className={`sp-seat t-${s.type || 'normal'} s-${status} ${pair}`}
+        onClick={() => toggleSeat(id)}
+        disabled={blocked}
+        aria-pressed={isSelected}
+        aria-label={`Ghế ${id}, ${SEAT_TYPE_LABEL[s.type] || 'Ghế'}, ${formatVnd(s.price)}, ${SEAT_STATUS_LABEL[status]}`}
+        title={`${id} · ${SEAT_TYPE_LABEL[s.type] || 'Ghế'} · ${formatVnd(s.price)}`}
+      >
+        {content}
+      </button>
+    );
+  };
 
   return (
     <div className="modal-backdrop seat-booking-backdrop" onClick={handleCloseModal}>
-      <div className="seat-modal-content" onClick={e => e.stopPropagation()}>
-        {/* Header */}
-        <div className="seat-modal-header">
-          <div className="seat-modal-info">
-            <h3 className="seat-modal-movie-title">
-              {ageRating && (
-                <span className={`age-chip age-${String(ageRating).toLowerCase()}`}>
-                  {ageRating}
-                </span>
-              )}
-              <span className="movie-title-text" title={movieTitle}>{movieTitle}</span>
+      <div className="sp-modal" role="dialog" aria-modal="true" aria-label={`Chọn ghế ${movieTitle}`} onClick={e => e.stopPropagation()}>
+        <header className="sp-head">
+          {posterUrl ? <img className="sp-poster" src={posterUrl} alt="" /> : <div className="sp-poster sp-poster-empty"><Ticket size={22} /></div>}
+          <div className="sp-head-info">
+            <h3 className="sp-title">
+              {ageRating && <span className="sp-age">{ageRating}</span>}
+              <span title={movieTitle}>{movieTitle}</span>
             </h3>
-            <div className="seat-modal-subtitle">
-              {cinemaName} • Suất {bookingContext?.timeSlot || ''} • {bookingContext?.date || ''}
-            </div>
+            {subtitleLine && <div className="sp-sub">{subtitleLine}</div>}
           </div>
-
-          <div className="seat-modal-actions">
-            {pendingCheckout ? (
-              <div className="seat-holding-timer" title="Đơn cần kiểm tra trạng thái trên máy chủ">
-                <Clock size={13} />
-                <span>Đơn VNPay</span>
+          <div className="sp-head-actions">
+            {!successOrder && (pendingCheckout ? (
+              <div className="sp-timer" title="Đơn đang chờ thanh toán VNPay">
+                <Clock size={15} /> Đơn VNPay đang chờ
+              </div>
+            ) : selectedSeatIds.length > 0 ? (
+              <div className={`sp-timer ${timeLeft <= 60 ? 'is-urgent' : ''}`} title="Thời gian giữ ghế tạm">
+                <Clock size={15} /> <span className="sp-timer-label">Giữ ghế còn</span> <strong>{formatTimer(timeLeft)}</strong>
               </div>
             ) : (
-              <div className="seat-holding-timer" title="Thời gian giữ ghế tạm">
-                <Clock size={13} />
-                <span>{selectedSeatIds.length > 0 ? formatTimer(timeLeft) : 'Chưa giữ ghế'}</span>
-              </div>
-            )}
-            <button
-              className="seat-modal-close"
-              onClick={handleCloseModal}
-              title="Đóng cửa sổ"
-              aria-label="Đóng"
-            >
-              <X size={20} />
+              <div className="sp-timer is-idle"><Clock size={15} /> Chưa giữ ghế</div>
+            ))}
+            <button type="button" className="sp-close" onClick={handleCloseModal} aria-label="Đóng">
+              <X size={18} />
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Age warning notice */}
-        {!successOrder && (ageRating === 'T18' || ageRating === 'T16') && (
-          <div className="seat-age-alert" style={{
-            background: ageRating === 'T18' ? 'rgba(220,38,38,0.15)' : 'rgba(234,88,12,0.15)',
-            border: `1px solid ${ageRating === 'T18' ? 'rgba(220,38,38,0.4)' : 'rgba(234,88,12,0.4)'}`,
-            color: ageRating === 'T18' ? '#fca5a5' : '#fdba74',
-          }}>
-            <AlertCircle size={14} style={{ flexShrink: 0 }} />
-            <span>
-              Phim dành cho khán giả từ đủ {ageRating === 'T18' ? '18' : '16'} tuổi trở lên. Mang CCCD khi vào rạp.
+        {!successOrder && ageMin && (
+          <div className="sp-age-alert" role="note">
+            <AlertTriangle size={15} />
+            <span className="sp-age-long">
+              <strong>Cảnh báo độ tuổi:</strong> Phim {ageRating} - Chỉ dành cho khán giả từ {ageMin} tuổi trở lên.
+              Vui lòng mang theo CCCD hoặc giấy tờ chứng minh độ tuổi khi đến rạp.
+            </span>
+            <span className="sp-age-short">
+              <strong>{ageRating}:</strong> Chỉ dành cho khán giả từ {ageMin} tuổi trở lên. Mang theo CCCD/giấy tờ khi đến rạp.
             </span>
           </div>
         )}
 
         {successOrder ? (
-          <div style={{ padding: '60px 30px', textAlign: 'center' }}>
-            <div style={{
-              width: 70, height: 70, borderRadius: '50%',
-              background: 'rgba(16,185,129,0.2)', border: '2px solid #10b981',
-              color: '#10b981', display: 'flex', alignItems: 'center',
-              justifyContent: 'center', margin: '0 auto 20px'
-            }}>
-              <Check size={36} />
-            </div>
-            <h2 style={{ color: '#fff', marginBottom: 8 }}>Đặt vé thành công!</h2>
-            <p style={{ color: 'var(--text-secondary)', marginBottom: 20 }}>
-              Mã đặt chỗ: <strong style={{ color: 'var(--primary-hover)' }}>{successOrder.id || successOrder.bookingId}</strong>
-            </p>
-            <div style={{
-              background: 'var(--bg-input)', padding: 18, borderRadius: 12,
-              maxWidth: 420, margin: '0 auto 24px',
-              textAlign: 'left', fontSize: '0.88rem', border: '1px solid var(--border-subtle)'
-            }}>
-              <div style={{ marginBottom: 6 }}><strong>Rạp:</strong> {cinemaName}</div>
-              <div style={{ marginBottom: 6 }}><strong>Suất chiếu:</strong> {bookingContext?.timeSlot} — {bookingContext?.date}</div>
-              <div style={{ marginBottom: 6 }}><strong>Ghế đã chọn:</strong> {selectedSeatIds.join(', ')}</div>
-              <div><strong>Tổng thanh toán:</strong> {formatVnd(finalTotal)}</div>
-            </div>
-            <button className="btn-primary" onClick={onClose}>Hoàn tất & Quay lại</button>
+          <div className="sp-success">
+            <div className="sp-success-icon"><Check size={34} /></div>
+            <h2>Đặt vé thành công!</h2>
+            <p>Mã đặt chỗ: <strong>{successOrder.id || successOrder.bookingId}</strong></p>
+            <dl className="sp-success-box">
+              {cinemaName && <><dt>Rạp</dt><dd>{cinemaName}</dd></>}
+              <dt>Suất chiếu</dt><dd>{whenLabel}</dd>
+              <dt>Ghế</dt><dd>{selectedSeatIds.join(', ')}</dd>
+              <dt>Tổng thanh toán</dt><dd>{formatVnd(finalTotal)}</dd>
+            </dl>
+            <button type="button" className="sp-pay" onClick={onClose}>Hoàn tất</button>
           </div>
         ) : (
           <>
-            {/* Screen Arc */}
-            <div className="screen-area">
-              <div className="screen-curve" />
-              <span className="screen-text">MÀN HÌNH CHIẾU</span>
-            </div>
-
-            {isMaintenanceRoom && (
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(185, 28, 28, 0.28))',
-                border: '1px solid #ef4444',
-                color: '#fca5a5',
-                borderRadius: 12,
-                padding: '14px 20px',
-                margin: '10px auto 20px',
-                maxWidth: 620,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-                fontSize: '0.9rem',
-                fontWeight: 500,
-                boxShadow: '0 4px 16px rgba(239, 68, 68, 0.25)'
-              }}>
-                <AlertCircle size={26} style={{ color: '#ef4444', flexShrink: 0 }} />
-                <div>
-                  <div style={{ fontWeight: 700, color: '#fee2e2', fontSize: '0.95rem' }}>Phòng chiếu đang bảo trì kỹ thuật!</div>
-                  <div style={{ fontSize: '0.82rem', marginTop: 3, opacity: 0.9 }}>
-                    Phòng chiếu này đang tạm ngừng phục vụ để kiểm tra, bảo trì hệ thống ghế và âm thanh. Quý khách vui lòng chọn suất chiếu hoặc phòng khác.
+            <div className="sp-body">
+              {isMaintenanceRoom && (
+                <div className="sp-maint" role="alert">
+                  <AlertCircle size={22} />
+                  <div>
+                    <strong>Phòng chiếu đang bảo trì kỹ thuật</strong>
+                    <span>Phòng này tạm ngừng phục vụ. Quý khách vui lòng chọn suất chiếu hoặc phòng khác.</span>
                   </div>
                 </div>
-              </div>
-            )}
-
-            {/* Seat Map - Always visible */}
-            <div className="seats-container" style={{ position: 'relative' }}>
-              {seatLoadError && !isLoadingSeats && (
-                <div role="alert" style={{ padding: 24, color: '#fca5a5' }}>
-                  Không tải được trạng thái ghế: {seatLoadError}
-                  <button type="button" onClick={() => setSeatLoadRetry(value => value + 1)}>Thử lại</button>
-                </div>
               )}
-              {isLoadingSeats && (
-                <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  zIndex: 10,
-                  backgroundColor: 'rgba(15, 23, 42, 0.72)',
-                  backdropFilter: 'blur(3px)',
-                  borderRadius: 12,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 10,
-                  color: '#e2e8f0',
-                  minHeight: 220
-                }}>
-                  <div className="spin-animate" style={{ fontSize: '1.6rem', color: '#e11d48' }}>⟳</div>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 500, letterSpacing: '0.02em' }}>
-                    Đang đồng bộ sơ đồ phòng chiếu & kiểm tra ghế...
-                  </span>
-                </div>
-              )}
-              <div 
-                className="seat-map-grid"
-                style={isLoadingSeats || seatLoadError ? { opacity: 0.25, pointerEvents: 'none', filter: 'grayscale(0.8)' } : { transition: 'opacity 0.25s ease, filter 0.25s ease' }}
-              >
-                {gridRows.map(row => {
-                  const isSweetboxRow = row === 'H';
-                  return (
-                    <div key={row} className={`seat-row ${isSweetboxRow ? 'sweetbox-row' : ''}`}>
-                      <span className="row-label">{row}</span>
-                      {Array.from({ length: seatsPerRow }, (_, i) => i + 1).map(num => {
-                        const id = `${row}${num}`;
-                        const s = seats[id];
-                        const isSelected = selectedSeatIds.includes(id);
-                        if (!s) {
-                          return <div key={id} className="seat-item normal disabled" style={{ opacity: 0.2 }}>{num}</div>;
-                        }
-                        const isSweetbox = s.type === 'sweetbox' || isSweetboxRow;
-                        const pairClass = isSweetbox ? (num % 2 === 1 ? 'sweetbox-left' : 'sweetbox-right') : '';
 
-                        return (
-                          <div
-                            key={id}
-                            className={`seat-item ${s.type || 'normal'} ${isSelected ? 'selected' : (s.status || 'available')} ${pairClass}`}
-                            onClick={() => toggleSeat(id)}
-                            title={`Ghế ${id} — ${(s.type || 'NORMAL').toUpperCase()} — ${formatVnd(s.price)}`}
-                          >
-                            {num}
-                          </div>
-                        );
-                      })}
-                      <span className="row-label">{row}</span>
+              <div className="sp-map-scroll" ref={mapScrollRef}>
+                <div className="sp-map">
+                  <div className="sp-screen"><span>MÀN HÌNH</span></div>
+                  <div className={`sp-grid ${isLoadingSeats || seatLoadError ? 'is-dim' : ''}`}>
+                    {gridRows.map(row => (
+                      <div key={row} className="sp-row">
+                        <span className="sp-row-label">{row}</span>
+                        {columns.map(num => renderSeat(row, num))}
+                        <span className="sp-row-label">{row}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {isLoadingSeats && (
+                    <div className="sp-map-overlay">
+                      <span className="sp-spinner" />
+                      Đang tải sơ đồ ghế...
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Dynamic Legend from API: 2 Clean Rows for Prices and Statuses */}
-            <div className="seat-legend">
-              <div className="legend-row">
-                <div className="legend-item">
-                  <div className="legend-box seat-item normal" style={{ cursor: 'default' }} />
-                  <span className="legend-label">Thường <strong className="legend-price">({formatVnd(normalPrice)})</strong></span>
-                </div>
-                <div className="legend-item">
-                  <div className="legend-box seat-item vip" style={{ cursor: 'default' }} />
-                  <span className="legend-label">VIP <strong className="legend-price">({formatVnd(vipPrice)})</strong></span>
-                </div>
-                <div className="legend-item">
-                  <div className="legend-box seat-item sweetbox single" style={{ cursor: 'default' }} />
-                  <span className="legend-label">Sweetbox <strong className="legend-price">({formatVnd(sweetboxPrice)})</strong></span>
+                  )}
+                  {seatLoadError && !isLoadingSeats && (
+                    <div className="sp-map-overlay" role="alert">
+                      <span>Không tải được trạng thái ghế: {seatLoadError}</span>
+                      <button type="button" className="sp-retry" onClick={() => setSeatLoadRetry(value => value + 1)}>Thử lại</button>
+                    </div>
+                  )}
                 </div>
               </div>
+              <div className="sp-scroll-hint"><MoveHorizontal size={14} /> Vuốt ngang để xem hết sơ đồ</div>
 
-              <div className="legend-row status-row">
-                <div className="legend-item">
-                  <div className="legend-box seat-item selected" style={{ cursor: 'default' }} />
-                  <span className="legend-label">Đang chọn</span>
+              <div className="sp-legend">
+                <div className="sp-legend-title">Chú thích</div>
+                <div className="sp-legend-row">
+                  {legendTypes.map(t => (
+                    <span key={t.type} className={`sp-legend-item lg-${t.type}`}>
+                      <i className={`sp-swatch t-${t.type}`} />
+                      <span className="sp-lg-long">{t.label} ({formatVnd(t.price)})</span>
+                      <span className="sp-lg-short">{t.short} ({formatCompact(t.price)})</span>
+                    </span>
+                  ))}
                 </div>
-                <div className="legend-item">
-                  <div className="legend-box seat-item holding" style={{ cursor: 'default' }} />
-                  <span className="legend-label">Đang giữ</span>
-                </div>
-                <div className="legend-item">
-                  <div className="legend-box seat-item booked" style={{ cursor: 'default' }} />
-                  <span className="legend-label">Đã mua</span>
+                <div className="sp-legend-row">
+                  <span className="sp-legend-item"><i className="sp-swatch t-normal" />Trống</span>
+                  <span className="sp-legend-item"><i className="sp-swatch s-selected" />Đang chọn</span>
+                  <span className="sp-legend-item"><i className="sp-swatch s-holding" />Đang giữ</span>
+                  <span className="sp-legend-item"><X size={14} className="sp-legend-icon" />Đã bán</span>
+                  <span className="sp-legend-item"><Lock size={13} className="sp-legend-icon" />Bảo trì</span>
                 </div>
               </div>
             </div>
 
-            {/* ─── Bottom Checkout & Voucher Panel ─── */}
-            <div className="booking-checkout-panel">
-              {/* Left: Seat info & Dynamic Breakdown */}
-              <div className="checkout-info">
-                <div className="checkout-seats-list">
-                  {pendingCheckout ? `Kiểm tra đơn VNPay: ${pendingCheckout.bookingId}` : selectedSeatIds.length > 0
-                    ? `Ghế (${selectedSeatIds.length}): ${selectedSeatIds.join(', ')}`
-                    : 'Chưa chọn ghế nào'}
+            <footer className="sp-bar">
+              <div className="sp-bar-info">
+                <div className="sp-bar-seats">
+                  {pendingCheckout
+                    ? `Đơn VNPay đang chờ: ${pendingCheckout.bookingId}`
+                    : selectedSeatIds.length > 0 ? `Ghế: ${selectedSeatIds.join(', ')}` : 'Chưa chọn ghế'}
                 </div>
-                {checkoutError && <div role="alert" style={{ color: '#fbbf24', fontSize: '0.82rem' }}>
-                  {checkoutError} <button type="button" onClick={() => window.location.reload()} style={{ color: 'inherit' }}>Tải lại trang để kiểm tra đơn</button>
-                </div>}
+                <div className="sp-mobile-total">{formatVnd(shownTotal)}</div>
+                {!pendingCheckout && selectedBreakdown && <div className="sp-bar-break">{selectedBreakdown}</div>}
+                {appliedVoucher && (
+                  <div className="sp-bar-discount">Giảm giá ({appliedVoucher.voucher?.code}): -{formatVnd(discountAmount)}</div>
+                )}
+                {checkoutError && (
+                  <div className="sp-bar-alert" role="alert">
+                    {checkoutError}{' '}
+                    <button type="button" onClick={() => window.location.reload()}>Tải lại trang</button>
+                  </div>
+                )}
                 {checkoutNotice?.showtimeId === showtimeId && (
-                  <div role="alert" style={{ color: '#fbbf24', fontSize: '0.82rem' }}>
+                  <div className="sp-bar-alert" role="alert">
                     {checkoutNotice.status === 'ENDED'
                       ? `Đơn ${checkoutNotice.bookingId} đã hủy/hoàn. Đã tải lại ghế; nếu đã mở VNPay hoặc thấy trừ tiền, giữ mã đơn để đối soát trước khi mua lại.`
                       : `Đơn ${checkoutNotice.bookingId} đã xác nhận. Vé thuộc đơn cũ; không thanh toán lại cùng ghế.`}
                   </div>
                 )}
-
-                <div className="checkout-breakdown-desktop" style={{ marginTop: 4, fontSize: '0.82rem', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <div style={{ color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-                    <span>Giá gốc:</span>
-                    <span style={{ fontWeight: 600 }}>{formatVnd(pendingCheckout ? pendingCheckout.finalAmount : rawTotal)}</span>
-                  </div>
-                  {appliedVoucher && (
-                    <div style={{ color: '#10b981', display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-                      <span>Giảm giá ({appliedVoucher.voucher?.code}):</span>
-                      <span style={{ fontWeight: 700 }}>-{formatVnd(discountAmount)}</span>
-                    </div>
-                  )}
-                  <div style={{
-                    color: '#fff', fontWeight: 800, fontSize: '1.08rem',
-                    display: 'flex', justifyContent: 'space-between', gap: 16,
-                    borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 4, marginTop: 2
-                  }}>
-                    <span>Thành tiền:</span>
-                    <span style={{ color: appliedVoucher ? '#10b981' : '#fff' }}>{formatVnd(pendingCheckout ? pendingCheckout.finalAmount : finalTotal)}</span>
-                  </div>
-                </div>
-
-                {/* Mobile Compact Total */}
-                <div className="checkout-mobile-total">
-                  <span className="checkout-mobile-label">Tổng:</span>
-                  <span className={`checkout-mobile-val ${appliedVoucher ? 'has-discount' : ''}`}>
-                    {formatVnd(pendingCheckout ? pendingCheckout.finalAmount : finalTotal)}
-                  </span>
-                  {appliedVoucher && (
-                    <span className="checkout-mobile-discount">(-{formatVnd(discountAmount)})</span>
-                  )}
-                </div>
               </div>
 
-              {/* Center: Flexible Voucher Section */}
-              <div className="checkout-voucher-section" style={{ display: 'flex', flexDirection: 'column', gap: 6, position: 'relative' }}>
-                {!appliedVoucher ? (
-                  <div>
-                    <button
-                      type="button"
-                      className="checkout-voucher-btn"
-                      onClick={() => setIsVoucherOpen(v => !v)}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 8,
-                        background: 'rgba(255,255,255,0.06)',
-                        border: '1px solid rgba(255,255,255,0.18)',
-                        borderRadius: 8, padding: '8px 12px',
-                        color: '#fff', cursor: 'pointer',
-                        fontSize: '0.82rem', width: '100%',
-                        justifyContent: 'space-between',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                        <Tag size={15} color="#f59e0b" />
-                        Chọn mã giảm giá
-                      </span>
-                      {isVoucherOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              <div className="sp-voucher">
+                {appliedVoucher ? (
+                  <div className="sp-voucher-chip">
+                    <button type="button" className="sp-voucher-chip-main" onClick={() => setIsVoucherOpen(v => !v)}>
+                      <Tag size={15} />
+                      <span><strong>{appliedVoucher.voucher?.code}</strong> · -{formatVnd(discountAmount)}</span>
                     </button>
-
-                    {/* Voucher Dropdown with conditions & flexible hints */}
-                    {isVoucherOpen && (
-                      <>
-                        <div
-                          style={{ position: 'fixed', inset: 0, zIndex: 125, background: 'rgba(0,0,0,0.45)' }}
-                          onClick={() => setIsVoucherOpen(false)}
-                        />
-                        <div className="voucher-dropdown-popup">
-                          <div style={{
-                            padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.08)',
-                            fontSize: '0.8rem', color: '#cbd5e1', fontWeight: 700,
-                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            background: 'rgba(255,255,255,0.02)'
-                          }}>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              <Gift size={15} color="#f59e0b" />
-                              <span>Mã giảm giá khả dụng ({availableVouchers.length})</span>
-                            </span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{
-                                fontSize: '0.7rem', color: '#60a5fa', background: 'rgba(59,130,246,0.15)',
-                                padding: '2px 8px', borderRadius: 10, fontWeight: 700
-                              }}>
-                                Hạng: {userTier}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setIsVoucherOpen(false)}
-                                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex', padding: 2 }}
-                              >
-                                <X size={16} />
-                              </button>
-                            </div>
-                          </div>
-
-                        {availableVouchers.length === 0 ? (
-                          <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
-                            <Gift size={28} style={{ opacity: 0.3, margin: '0 auto 8px' }} />
-                            <div>Không có voucher nào phù hợp với hạng {userTier} lúc này</div>
-                          </div>
-                        ) : (
-                          availableVouchers.map((v, idx) => {
-                            const minVal = Number(v.minOrderValue || 0);
-                            const isEligible = rawTotal >= minVal && rawTotal > 0;
-                            const previewSaving = calcVoucherDiscount(v, rawTotal);
-                            const missingAmount = minVal - rawTotal;
-
-                            return (
-                              <div
-                                key={v.id || v.code || idx}
-                                onClick={() => {
-                                  if (isEligible) {
-                                    handleSelectVoucher(v);
-                                  } else if (rawTotal === 0) {
-                                    setCouponMsg('Vui lòng chọn ghế trước để kích hoạt ưu đãi này.');
-                                  } else {
-                                    setCouponMsg(`Cần thêm ${formatVnd(missingAmount)} để đủ điều kiện áp dụng mã ${v.code}.`);
-                                  }
-                                }}
-                                style={{
-                                  padding: '12px 16px',
-                                  borderBottom: idx < availableVouchers.length - 1 ? '1px solid rgba(255,255,255,0.06)' : 'none',
-                                  cursor: isEligible ? 'pointer' : 'default',
-                                  background: isEligible ? 'rgba(255,255,255,0.02)' : 'transparent',
-                                  opacity: isEligible ? 1 : 0.65,
-                                  transition: 'background 0.15s'
-                                }}
-                                onMouseEnter={e => isEligible && (e.currentTarget.style.background = 'rgba(255,255,255,0.06)')}
-                                onMouseLeave={e => (e.currentTarget.style.background = isEligible ? 'rgba(255,255,255,0.02)' : 'transparent')}
-                              >
-                                {/* Top Line: Code badge + Discount Pill */}
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                    <code style={{
-                                      fontSize: '0.8rem', color: isEligible ? '#60a5fa' : '#94a3b8',
-                                      background: isEligible ? 'rgba(96,165,250,0.15)' : 'rgba(255,255,255,0.06)',
-                                      padding: '2px 8px', borderRadius: 4, fontWeight: 800,
-                                      letterSpacing: '0.04em'
-                                    }}>
-                                      {v.code}
-                                    </code>
-                                    {v.applicableTier && v.applicableTier !== 'ALL' && (
-                                      <span style={{ fontSize: '0.68rem', color: '#fbbf24', background: 'rgba(245,158,11,0.15)', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>
-                                        {v.applicableTier}
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <span style={{
-                                    background: isEligible ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.15)',
-                                    color: isEligible ? '#10b981' : '#fbbf24',
-                                    border: `1px solid ${isEligible ? 'rgba(16,185,129,0.35)' : 'rgba(245,158,11,0.3)'}`,
-                                    borderRadius: 4, padding: '2px 8px', fontSize: '0.74rem', fontWeight: 800,
-                                    whiteSpace: 'nowrap'
-                                  }}>
-                                    {v.discountType === 'PERCENT' || v.discountType === 'PERCENTAGE'
-                                      ? `-${v.discountValue}%`
-                                      : `-${formatVnd(v.discountValue)}`}
-                                  </span>
-                                </div>
-
-                                {/* Title */}
-                                <div style={{ fontWeight: 700, color: '#fff', fontSize: '0.86rem', lineHeight: 1.35, marginBottom: 4 }}>
-                                  {v.name || v.title}
-                                </div>
-
-                                {/* Description */}
-                                <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.4, marginBottom: 8 }}>
-                                  {v.description || v.desc}
-                                </div>
-
-                                {/* Condition & Eligibility Alert */}
-                                <div style={{
-                                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                  fontSize: '0.74rem', paddingTop: 6, borderTop: '1px dashed rgba(255,255,255,0.06)'
-                                }}>
-                                  <span style={{ color: '#94a3b8' }}>
-                                    {minVal > 0 ? `Đơn tối thiểu: ${formatVnd(minVal)}` : 'Mọi đơn hàng'}
-                                  </span>
-
-                                  {isEligible ? (
-                                    <span style={{ color: '#10b981', fontWeight: 700 }}>
-                                      ✓ Tiết kiệm {formatVnd(previewSaving)}
-                                    </span>
-                                  ) : rawTotal > 0 ? (
-                                    <span style={{ color: '#f59e0b', fontWeight: 600 }}>
-                                      Thiếu {formatVnd(missingAmount)}
-                                    </span>
-                                  ) : (
-                                    <span style={{ color: '#64748b' }}>
-                                      Chọn ghế để dùng
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })
-                        )}
-
-                        {/* Manual Voucher Input inside dropdown */}
-                        <form onSubmit={handleApplyCouponManual} style={{
-                          padding: '12px 16px', borderTop: '1px solid rgba(255,255,255,0.08)',
-                          display: 'flex', gap: 8, background: '#111520'
-                        }}>
-                          <input
-                            type="text"
-                            placeholder="Nhập mã ưu đãi khác..."
-                            className="auth-input"
-                            style={{ flex: 1, padding: '8px 12px', fontSize: '0.82rem' }}
-                            value={couponCode}
-                            onChange={e => setCouponCode(e.target.value)}
-                          />
-                          <button type="submit" className="btn-secondary" style={{ padding: '8px 16px', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
-                            Áp dụng
-                          </button>
-                        </form>
-                      </div>
-                      </>
-                    )}
+                    <button type="button" className="sp-voucher-remove" onClick={handleRemoveVoucher} aria-label="Gỡ mã ưu đãi">
+                      <X size={14} />
+                    </button>
                   </div>
                 ) : (
-                  /* Applied Voucher Chip */
-                  <div className="checkout-applied-chip" style={{
-                    display: 'flex', alignItems: 'center', gap: 8,
-                    background: 'rgba(16,185,129,0.12)',
-                    border: '1px solid rgba(16,185,129,0.4)',
-                    borderRadius: 8, padding: '8px 12px',
-                    fontSize: '0.82rem'
-                  }}>
-                    <Gift size={15} color="#10b981" />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ color: '#10b981', fontWeight: 700 }}>
-                        {appliedVoucher.voucher?.code}: {appliedVoucher.voucher?.name || 'Voucher giảm giá'}
+                  <button
+                    type="button"
+                    className="sp-voucher-trigger"
+                    onClick={() => setIsVoucherOpen(v => !v)}
+                    aria-expanded={isVoucherOpen}
+                    disabled={!!pendingCheckout}
+                  >
+                    <span><Tag size={15} /> Mã ưu đãi</span>
+                    {isVoucherOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                  </button>
+                )}
+                {couponMsg && <div className="sp-voucher-msg">{couponMsg}</div>}
+
+                {isVoucherOpen && (
+                  <>
+                    <div className="sp-voucher-scrim" onClick={() => setIsVoucherOpen(false)} />
+                    <div className="sp-voucher-pop" role="dialog" aria-label="Mã ưu đãi">
+                      <span className="sp-sheet-handle" aria-hidden="true" />
+                      <div className="sp-voucher-head">
+                        <span>Mã ưu đãi (Voucher)</span>
+                        <span className="sp-voucher-tier">Hạng {userTier}</span>
+                        <button type="button" onClick={() => setIsVoucherOpen(false)} aria-label="Đóng danh sách mã">
+                          <X size={16} />
+                        </button>
                       </div>
-                      <div style={{ color: '#6ee7b7', fontSize: '0.74rem' }}>
-                        Đã giảm {formatVnd(discountAmount)}
+                      <form className="sp-voucher-form" onSubmit={handleApplyCouponManual}>
+                        <input
+                          type="text"
+                          placeholder="Nhập mã khuyến mãi..."
+                          value={couponCode}
+                          onChange={e => setCouponCode(e.target.value)}
+                          aria-label="Mã khuyến mãi"
+                        />
+                        <button type="submit">Áp dụng</button>
+                      </form>
+                      <div className="sp-voucher-list">
+                        {availableVouchers.length === 0 ? (
+                          <div className="sp-voucher-empty">
+                            <Gift size={26} />
+                            Không có mã nào dành cho hạng {userTier} lúc này
+                          </div>
+                        ) : availableVouchers.map((v, idx) => {
+                          const reason = voucherReason(v);
+                          const isApplied = appliedVoucher?.voucher?.code === v.code;
+                          const minVal = Number(v.minOrderValue || 0);
+                          const isPercent = v.discountType === 'PERCENT' || v.discountType === 'PERCENTAGE';
+                          const desc = [
+                            isPercent ? `Giảm ${v.discountValue}%` : `Giảm ${formatVnd(v.discountValue)}`,
+                            minVal > 0 ? `Đơn từ ${formatCompact(minVal)}` : 'Mọi đơn hàng',
+                            v.applicableTier && v.applicableTier !== 'ALL' ? `Hạng ${v.applicableTier}+` : '',
+                          ].filter(Boolean).join(' · ');
+                          return (
+                            <button
+                              type="button"
+                              key={v.id || v.code || idx}
+                              className={`sp-voucher-item ${reason ? 'is-off' : ''} ${isApplied ? 'is-on' : ''}`}
+                              onClick={() => (reason ? setCouponMsg(rawTotal === 0
+                                ? 'Vui lòng chọn ghế trước để dùng ưu đãi này.'
+                                : `${reason} để dùng mã ${v.code}.`) : handleSelectVoucher(v))}
+                            >
+                              <span className="sp-vi-top">
+                                <strong>{v.code}</strong>
+                                {reason ? (
+                                  <span className="sp-vi-state no"><X size={12} /> {reason}</span>
+                                ) : (
+                                  <span className="sp-vi-state ok">
+                                    <CheckCircle2 size={12} />
+                                    {isApplied ? 'Đủ điều kiện - Đang áp dụng' : `Tiết kiệm ${formatVnd(calcVoucherDiscount(v, rawTotal))}`}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="sp-vi-desc">{desc}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-                    <button
-                      onClick={handleRemoveVoucher}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: 3 }}
-                      title="Gỡ bỏ mã này"
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                )}
-
-                {couponMsg && (
-                  <div style={{ fontSize: '0.76rem', color: '#f87171', padding: '0 2px' }}>
-                    {couponMsg}
-                  </div>
+                  </>
                 )}
               </div>
 
-              {/* Right: Submit Button */}
-              <button
-                className="btn-primary checkout-submit-btn"
-                disabled={(!pendingCheckout && selectedSeatIds.length === 0) || isCheckingOut || checkoutLoading || !!checkoutError || (!pendingCheckout && isMaintenanceRoom) || isLoadingSeats || !!seatLoadError}
-                onClick={handleCheckout}
-                style={{
-                  opacity: ((!pendingCheckout && selectedSeatIds.length === 0) || isMaintenanceRoom) ? 0.5 : 1,
-                  display: 'flex', alignItems: 'center', gap: 8,
-                  whiteSpace: 'nowrap', padding: '12px 22px', fontSize: '0.92rem',
-                  cursor: isMaintenanceRoom ? 'not-allowed' : 'pointer'
-                }}
-              >
-                <Ticket size={16} />
-                {isMaintenanceRoom ? 'Phòng đang bảo trì' : (isCheckingOut || checkoutLoading ? 'Đang kiểm tra đơn...' : pendingCheckout ? 'Tiếp tục đơn cũ' : 'Thanh toán VNPay')}
-              </button>
-            </div>
+              <div className="sp-bar-total">
+                <div className="sp-total">
+                  {appliedVoucher && !pendingCheckout && <s>{formatVnd(rawTotal)}</s>}
+                  <strong>{formatVnd(shownTotal)}</strong>
+                </div>
+                <button type="button" className="sp-pay" disabled={submitDisabled} onClick={handleCheckout}>
+                  {isMaintenanceRoom ? 'Phòng đang bảo trì'
+                    : isCheckingOut || checkoutLoading ? 'Đang kiểm tra đơn...'
+                      : pendingCheckout ? 'Tiếp tục đơn cũ' : 'Thanh toán VNPay'}
+                  {!isMaintenanceRoom && !isCheckingOut && !checkoutLoading && <ArrowRight size={17} />}
+                </button>
+              </div>
+            </footer>
           </>
         )}
       </div>

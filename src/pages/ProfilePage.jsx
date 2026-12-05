@@ -2,13 +2,14 @@
  * ProfilePage.jsx
  * Trang xem và quản lý hồ sơ người dùng CGV Cinema:
  *  - Thông tin cá nhân & Cho phép sửa (Họ tên, SĐT, Ngày sinh, Giới tính, Địa chỉ)
- *  - Hạng thành viên (Membership Tier), Thẻ CGV 3D ảo, Điểm tích lũy, Thanh tiến trình thăng hạng
+ *  - Hạng thành viên theo chi tiêu năm, tiến trình lên hạng, bảng hạng lấy từ API
+ *  - Vé của tôi: xem vé, thanh toán tiếp đơn chờ, huỷ đơn, gửi yêu cầu huỷ vé
  *  - Đổi mật khẩu bảo mật (Mật khẩu cũ, Mật khẩu mới, Xác nhận mật khẩu)
  *  - Thông tin đăng nhập Google
  */
 
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   User,
   Crown,
@@ -21,13 +22,15 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Sparkles,
   ShieldCheck,
   RotateCcw,
   Ticket,
   CreditCard,
   ScanLine,
   X,
+  Clock,
+  XCircle,
+  Film,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { ApiService } from '../services/api';
@@ -36,6 +39,7 @@ import toast from '../services/toastService';
 import { confirmDialog } from '../services/confirmService';
 import TicketDetailModal from '../components/TicketDetailModal';
 import '../styles/profile.css';
+import '../styles/profile-v2.css';
 
 // SVG Icons cho Social Login
 function GoogleIcon() {
@@ -85,8 +89,43 @@ function getInitialProfile(currentUser) {
   };
 }
 
-// Màu thẻ theo hạng của backend (MEMBER/SILVER/GOLD/PLATINUM)
-const TIER_CLASS = { SILVER: 'tier-silver', GOLD: 'tier-vip', PLATINUM: 'tier-vvip' };
+const GENDERS = [
+  { value: 'MALE', label: 'Nam' },
+  { value: 'FEMALE', label: 'Nữ' },
+  { value: 'OTHER', label: 'Khác' },
+];
+
+const PAID_STATUSES = ['CONFIRMED', 'SUCCESS', 'USED'];
+
+const BOOKING_STATUS = {
+  CONFIRMED: { label: 'Đã thanh toán', tone: 'ok', icon: CheckCircle2 },
+  SUCCESS: { label: 'Đã thanh toán', tone: 'ok', icon: CheckCircle2 },
+  USED: { label: 'Đã sử dụng', tone: 'muted', icon: CheckCircle2 },
+  PAYMENT_PENDING: { label: 'Chờ thanh toán', tone: 'warn', icon: Clock },
+  CANCELLED: { label: 'Đã huỷ', tone: 'bad', icon: XCircle },
+  EXPIRED: { label: 'Hết hạn', tone: 'bad', icon: XCircle },
+  REFUNDED: { label: 'Đã hoàn tiền', tone: 'muted', icon: RotateCcw },
+};
+
+const formatVnd = (value) => `${Number(value || 0).toLocaleString('vi-VN')} đ`;
+
+const shortCode = (id) => `CGV-${String(id || '').replace(/-/g, '').slice(0, 10).toUpperCase()}`;
+
+const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+// "19:30 · T7, 12/12/2026" theo giờ Việt Nam
+function formatShowtime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const vn = new Date(d.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
+  const date = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+  return `${time} · ${WEEKDAY[vn.getDay()]}, ${date}`;
+}
+
+const formatClock = (iso) => new Date(iso).toLocaleTimeString('vi-VN', {
+  hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh',
+});
 
 export default function ProfilePage({ onOpenAuth }) {
   const { currentUser, tokens, updateUser, isAuthenticated } = useAuth();
@@ -368,6 +407,16 @@ export default function ProfilePage({ onOpenAuth }) {
     }
   };
 
+  // Menu cuộn ngang trên mobile: đưa tab đang chọn vào giữa
+  const navRef = useRef(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const btn = nav?.querySelector('.pf-nav-btn.active');
+    if (nav && btn && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = btn.offsetLeft - (nav.clientWidth - btn.offsetWidth) / 2;
+    }
+  }, [activeTab]);
+
   // Avatar chữ cái
   const avatarLetter = (infoForm.fullName || profile.fullName || 'C')
     .trim()
@@ -383,20 +432,19 @@ export default function ProfilePage({ onOpenAuth }) {
   const progressPercent = nextTier
     ? Math.min(Math.round((spendYTD / nextTierTarget) * 100), 100)
     : 100;
-  const tierClass = TIER_CLASS[currentTier] || '';
 
   // Chưa đăng nhập hoặc phiên đã hết hạn (AuthContext xóa currentUser/tokens): không dựng hồ sơ rỗng
   if (!isAuthenticated) {
     return (
-      <div className="profile-container">
-        <div className="profile-login-required">
-          <Lock size={36} />
+      <div className="pf-page">
+        <div className="pf-login">
+          <Lock size={34} />
           <h2>Vui lòng đăng nhập</h2>
           <p>
             Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Đăng nhập lại để xem hồ sơ,
-            vé đã mua và ưu đãi thành viên.
+            vé đã mua và hạng thành viên.
           </p>
-          <button type="button" className="btn-primary" onClick={() => onOpenAuth?.('login')}>
+          <button type="button" className="pf-btn pf-btn-red" onClick={() => onOpenAuth?.('login')}>
             Đăng nhập
           </button>
         </div>
@@ -404,760 +452,514 @@ export default function ProfilePage({ onOpenAuth }) {
     );
   }
 
-  return (
-    <div className="profile-container">
-      {/* ── Banner Header Hồ Sơ ── */}
-      <section className="profile-hero">
-        <div className="profile-hero-left">
-          <div className="profile-avatar-wrap">
-            {/* Backend chưa lưu ảnh đại diện nên chỉ hiện chữ cái đầu, không có nút đổi ảnh */}
-            <div className="profile-avatar">
-              <span>{avatarLetter}</span>
-            </div>
-          </div>
+  const NAV = [
+    { key: TABS.INFO, icon: User, label: 'Thông tin tài khoản' },
+    { key: TABS.MEMBERSHIP, icon: Crown, label: 'Hạng thành viên' },
+    { key: TABS.BOOKINGS, icon: Ticket, label: 'Vé của tôi' },
+    { key: TABS.SECURITY, icon: Lock, label: 'Đổi mật khẩu' },
+    { key: TABS.SOCIAL, icon: Share2, label: 'Đăng nhập Google' },
+  ];
 
-          <div className="profile-hero-info">
-            <h2>
-              {infoForm.fullName || profile.fullName || 'Thành viên CGV'}
-              <span className={`profile-tier-badge ${tierClass}`}>
-                <Crown size={12} /> {currentTier}
-              </span>
-            </h2>
-            <p>{profile.email}</p>
+  const paidBookings = bookings.filter(b => PAID_STATUSES.includes(b.status));
+  const pendingBookings = bookings.filter(b => b.status === 'PAYMENT_PENDING');
+  const displayedBookings = bookingFilterStatus === 'CONFIRMED'
+    ? paidBookings
+    : bookingFilterStatus === 'PENDING'
+      ? pendingBookings
+      : bookings;
+  const tierName = currentTierInfo?.name || currentTier;
+  const tierTone = `pf-tier-${currentTier.toLowerCase()}`;
+
+  return (
+    <div className="pf-page">
+      {/* ── Thẻ đầu trang ── */}
+      <section className={`pf-head ${tierTone}`}>
+        <div className="pf-head-user">
+          <div className="pf-avatar" aria-hidden="true">{avatarLetter}</div>
+          <div className="pf-head-info">
+            <h1 className="pf-name">{infoForm.fullName || profile.fullName || 'Thành viên CGV'}</h1>
+            <p className="pf-email">{profile.email}</p>
+            <span className="pf-tier-badge"><Crown size={13} /> {tierName}</span>
           </div>
         </div>
 
-        <div className="profile-hero-stats">
-          <div className="profile-stat-box">
-            <div className="stat-label">Hạng thành viên</div>
-            <div className="stat-value gold">
-              <Sparkles size={16} style={{ display: 'inline', marginRight: 4 }} />
-              {currentTierInfo?.name || currentTier}
-            </div>
+        <div className="pf-head-stats">
+          <div className="pf-stat">
+            <span className="pf-stat-label">Hạng thành viên</span>
+            <strong className="pf-stat-value pf-stat-tier">{tierName}</strong>
           </div>
-          <div className="profile-stat-box">
-            <div className="stat-label">Chi tiêu năm nay (YTD)</div>
-            <div className="stat-value">
-              {spendYTD.toLocaleString('vi-VN')} ₫
-            </div>
+          <div className="pf-stat">
+            <span className="pf-stat-label">Chi tiêu năm nay</span>
+            <strong className="pf-stat-value">{formatVnd(spendYTD)}</strong>
+          </div>
+          <div className="pf-stat">
+            <span className="pf-stat-label">Hạng tiếp theo</span>
+            <strong className="pf-stat-value">
+              {nextTier ? nextTier.name : 'Đã cao nhất'}
+            </strong>
+            {nextTier && (
+              <span className="pf-stat-sub">còn {formatVnd(Math.max(nextTierTarget - spendYTD, 0))}</span>
+            )}
           </div>
         </div>
       </section>
 
-      {/* ── Layout Thân Trang: Sidebar Tabs & Main Content ── */}
-      <div className="profile-layout">
-        {/* Sidebar Tabs */}
-        <aside className="profile-nav-sidebar">
-          <button
-            type="button"
-            className={`profile-nav-btn ${activeTab === TABS.INFO ? 'active' : ''}`}
-            onClick={() => handleTabChange(TABS.INFO)}
-          >
-            <User size={18} />
-            Thông tin tài khoản
-          </button>
-          <button
-            type="button"
-            className={`profile-nav-btn ${activeTab === TABS.MEMBERSHIP ? 'active' : ''}`}
-            onClick={() => handleTabChange(TABS.MEMBERSHIP)}
-          >
-            <Crown size={18} />
-            Hạng thành viên & Quyền lợi
-          </button>
-          <button
-            type="button"
-            className={`profile-nav-btn ${activeTab === TABS.BOOKINGS ? 'active' : ''}`}
-            onClick={() => handleTabChange(TABS.BOOKINGS)}
-          >
-            <Ticket size={18} />
-            Vé của tôi (Lịch sử)
-          </button>
-          <button
-            type="button"
-            className={`profile-nav-btn ${activeTab === TABS.SECURITY ? 'active' : ''}`}
-            onClick={() => handleTabChange(TABS.SECURITY)}
-          >
-            <Lock size={18} />
-            Bảo mật & Đổi mật khẩu
-          </button>
-          <button
-            type="button"
-            className={`profile-nav-btn ${activeTab === TABS.SOCIAL ? 'active' : ''}`}
-            onClick={() => handleTabChange(TABS.SOCIAL)}
-          >
-            <Share2 size={18} />
-            Tài khoản liên kết
-          </button>
-        </aside>
+      <div className="pf-layout">
+        {/* ── Menu ── */}
+        <nav className="pf-nav" aria-label="Mục hồ sơ" ref={navRef}>
+          {NAV.map(({ key, icon: Icon, label }) => (
+            <button
+              key={key}
+              type="button"
+              className={`pf-nav-btn ${activeTab === key ? 'active' : ''}`}
+              aria-current={activeTab === key ? 'page' : undefined}
+              onClick={() => handleTabChange(key)}
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
 
-        {/* Nội dung chính theo Tab */}
-        <main className="profile-card">
-          {/* ──────── TAB 1: THÔNG TIN CÁ NHÂN ──────── */}
+        <main className="pf-card">
+          {/* ──────── THÔNG TIN CÁ NHÂN ──────── */}
           {activeTab === TABS.INFO && (
-            <div>
-              <div className="profile-card-header">
-                <h3>
-                  <User size={22} className="text-primary" /> Thông tin cá nhân
-                </h3>
-                <p>Quản lý họ tên, số điện thoại và thông tin liên hệ của bạn tại CGV Cinemas</p>
-              </div>
+            <>
+              <header className="pf-card-head">
+                <div>
+                  <h2>Thông tin tài khoản</h2>
+                  <p>Cập nhật họ tên, số điện thoại và thông tin liên hệ.</p>
+                </div>
+              </header>
 
-              <form onSubmit={handleSaveInfo}>
-                <div className="profile-form-grid">
-                  {/* Họ và tên */}
-                  <div className="auth-form-group">
-                    <label className="auth-label">Họ và tên</label>
-                    <div className="auth-input-wrap">
-                      <User size={16} className="auth-input-icon" />
+              <form onSubmit={handleSaveInfo} className="pf-form">
+                <div className="pf-grid">
+                  <label className="pf-field">
+                    <span className="pf-label">Họ và tên</span>
+                    <span className="pf-input-wrap">
+                      <User size={16} />
                       <input
                         type="text"
-                        className="auth-input auth-input-icon-left"
+                        className="pf-input"
                         value={infoForm.fullName}
                         onChange={(e) => setInfoForm({ ...infoForm, fullName: e.target.value })}
-                        placeholder="Nhập họ và tên..."
+                        placeholder="Nhập họ và tên"
                         required
                       />
-                    </div>
-                  </div>
+                    </span>
+                  </label>
 
-                  {/* Email (Read-only) */}
-                  <div className="auth-form-group">
-                    <label className="auth-label">
-                      Email tài khoản
-                      <span className="field-hint-badge">
-                        <CheckCircle2 size={11} style={{ display: 'inline', marginRight: 3 }} />
-                        Đã xác thực
-                      </span>
-                    </label>
-                    <div className="auth-input-wrap">
-                      <Mail size={16} className="auth-input-icon" />
-                      <input
-                        type="email"
-                        className="auth-input auth-input-icon-left profile-field-readonly"
-                        value={infoForm.email}
-                        readOnly
-                        title="Email định danh duy nhất không thể thay đổi"
-                      />
-                    </div>
-                  </div>
+                  <label className="pf-field">
+                    <span className="pf-label">Email <em className="pf-hint">Không thể thay đổi</em></span>
+                    <span className="pf-input-wrap is-readonly">
+                      <Mail size={16} />
+                      <input type="email" className="pf-input" value={infoForm.email} readOnly />
+                    </span>
+                  </label>
 
-                  {/* Số điện thoại */}
-                  <div className="auth-form-group">
-                    <label className="auth-label">Số điện thoại nhận vé</label>
-                    <div className="auth-input-wrap">
-                      <Phone size={16} className="auth-input-icon" />
+                  <label className="pf-field">
+                    <span className="pf-label">Số điện thoại</span>
+                    <span className="pf-input-wrap">
+                      <Phone size={16} />
                       <input
                         type="tel"
-                        className="auth-input auth-input-icon-left"
+                        className="pf-input"
                         value={infoForm.phone}
                         onChange={(e) => setInfoForm({ ...infoForm, phone: e.target.value })}
                         placeholder="0912 345 678"
                       />
-                    </div>
-                  </div>
+                    </span>
+                  </label>
 
-                  {/* Ngày sinh */}
-                  <div className="auth-form-group">
-                    <label className="auth-label">Ngày sinh (nhận quà sinh nhật)</label>
-                    <div className="auth-input-wrap">
-                      <Calendar size={16} className="auth-input-icon" />
+                  <label className="pf-field">
+                    <span className="pf-label">Ngày sinh</span>
+                    <span className="pf-input-wrap">
+                      <Calendar size={16} />
                       <input
                         type="date"
-                        className="auth-input auth-input-icon-left"
+                        className="pf-input"
                         value={infoForm.birthDate}
                         onChange={(e) => setInfoForm({ ...infoForm, birthDate: e.target.value })}
                       />
+                    </span>
+                  </label>
+
+                  <div className="pf-field">
+                    <span className="pf-label">Giới tính</span>
+                    <div className="pf-segment" role="radiogroup" aria-label="Giới tính">
+                      {GENDERS.map(g => (
+                        <button
+                          key={g.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={infoForm.gender === g.value}
+                          className={infoForm.gender === g.value ? 'active' : ''}
+                          onClick={() => setInfoForm({ ...infoForm, gender: g.value })}
+                        >
+                          {g.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Giới tính */}
-                  <div className="auth-form-group">
-                    <label className="auth-label">Giới tính</label>
-                    <select
-                      className="auth-input"
-                      value={infoForm.gender}
-                      onChange={(e) => setInfoForm({ ...infoForm, gender: e.target.value })}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <option value="MALE">Nam</option>
-                      <option value="FEMALE">Nữ</option>
-                      <option value="OTHER">Khác</option>
-                    </select>
-                  </div>
-
-                  {/* Địa chỉ */}
-                  <div className="auth-form-group">
-                    <label className="auth-label">Tỉnh / Thành phố sinh sống</label>
-                    <div className="auth-input-wrap">
-                      <MapPin size={16} className="auth-input-icon" />
+                  <label className="pf-field">
+                    <span className="pf-label">Địa chỉ</span>
+                    <span className="pf-input-wrap">
+                      <MapPin size={16} />
                       <input
                         type="text"
-                        className="auth-input auth-input-icon-left"
+                        className="pf-input"
                         value={infoForm.address}
                         onChange={(e) => setInfoForm({ ...infoForm, address: e.target.value })}
-                        placeholder="TP. Hồ Chí Minh, Hà Nội, Đà Nẵng..."
+                        placeholder="Tỉnh / thành phố, quận / huyện..."
                       />
-                    </div>
-                  </div>
+                    </span>
+                  </label>
                 </div>
 
-                <div className="profile-actions">
-                  <button
-                    type="submit"
-                    className="btn-primary"
-                    disabled={infoLoading}
-                    style={{ minWidth: 160 }}
-                  >
+                <div className="pf-actions">
+                  <button type="submit" className="pf-btn pf-btn-red" disabled={infoLoading}>
                     {infoLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </button>
                 </div>
               </form>
-            </div>
+            </>
           )}
 
-          {/* ──────── TAB 2: HẠNG THÀNH VIÊN & ĐIỂM ──────── */}
+          {/* ──────── HẠNG THÀNH VIÊN ──────── */}
           {activeTab === TABS.MEMBERSHIP && (
-            <div>
-              <div className="profile-card-header">
-                <h3>
-                  <Crown size={22} className="text-primary" /> Hạng thẻ & Quyền lợi CGV
-                </h3>
-                <p>Tích lũy chi tiêu vé phim và bắp nước để thăng hạng và nhận các ưu đãi độc quyền</p>
-              </div>
+            <>
+              <header className="pf-card-head">
+                <div>
+                  <h2>Hạng thành viên</h2>
+                  <p>Hạng được xét theo tổng chi tiêu trong năm.</p>
+                </div>
+              </header>
 
-              {/* Thẻ thành viên 3D ảo */}
-              <div className="virtual-card-wrapper">
-                <div className={`virtual-card ${tierClass}`}>
-                  <div className="virtual-card-top">
-                    <span className="virtual-card-logo">CGV CINEMAS</span>
-                    <div className="virtual-card-chip" />
+              <div className={`pf-tier-card ${tierTone}`}>
+                <div className="pf-tier-top">
+                  <div>
+                    <span className="pf-tier-caption">Hạng hiện tại</span>
+                    <strong className="pf-tier-name"><Crown size={22} /> {tierName}</strong>
                   </div>
-
-                  <div className="virtual-card-number">
-                    9928 •••• •••• {String(profile.id || '2026').substring(0, 4).toUpperCase()}
-                  </div>
-
-                  <div className="virtual-card-bottom">
-                    <div className="virtual-card-holder">
-                      <span className="virtual-card-label">Chủ thẻ</span>
-                      <span className="virtual-card-name">
-                        {infoForm.fullName || profile.fullName || 'QUÝ KHÁCH HÀNG'}
-                      </span>
-                    </div>
-                    <span className="virtual-card-badge">
-                      {currentTier} MEMBER
-                    </span>
+                  <div className="pf-tier-spend">
+                    <span className="pf-tier-caption">Chi tiêu năm nay</span>
+                    <strong>{formatVnd(spendYTD)}</strong>
                   </div>
                 </div>
-              </div>
 
-              {/* Tiến trình thăng hạng */}
-              <div className="tier-progress-card">
-                <div className="tier-progress-header">
-                  <span style={{ fontWeight: 700, color: '#fff' }}>
-                    {nextTier ? `Tiến độ thăng hạng ${nextTier.name} (${nextTier.code})` : 'Bạn đang ở hạng cao nhất'}
-                  </span>
-                  <span style={{ color: '#fbbf24', fontWeight: 800 }}>
-                    {progressPercent}%
-                  </span>
+                <div className="pf-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent}>
+                  <div className="pf-progress-fill" style={{ width: `${progressPercent}%` }} />
                 </div>
-                <div className="tier-progress-bar">
-                  <div className="tier-progress-fill" style={{ width: `${progressPercent}%` }} />
-                </div>
-                <div className="tier-progress-info">
-                  <span>Đã chi tiêu: {spendYTD.toLocaleString('vi-VN')} ₫</span>
-                  <span>
-                    {nextTier
-                      ? `Mục tiêu: ${nextTierTarget.toLocaleString('vi-VN')} ₫ (còn ${Math.max(nextTierTarget - spendYTD, 0).toLocaleString('vi-VN')} ₫)`
-                      : 'Đã đạt hạng cao nhất'}
-                  </span>
+                <div className="pf-progress-info">
+                  {nextTier ? (
+                    <>
+                      <span>Chi tiêu thêm <strong>{formatVnd(Math.max(nextTierTarget - spendYTD, 0))}</strong> để lên hạng <strong>{nextTier.name}</strong></span>
+                      <span>{formatVnd(spendYTD)} / {formatVnd(nextTierTarget)}</span>
+                    </>
+                  ) : (
+                    <span>Bạn đang ở hạng cao nhất.</span>
+                  )}
                 </div>
               </div>
 
-              {/* Bảng quyền lợi */}
-              <h4 style={{ color: '#fff', margin: '24px 0 12px', fontSize: '1.05rem' }}>
-                Bảng so sánh quyền lợi các hạng thẻ
-              </h4>
+              <h3 className="pf-subtitle">Các hạng thành viên</h3>
               {tiers.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)' }}>Đang tải thông tin hạng thành viên...</p>
+                <p className="pf-muted">Đang tải danh sách hạng thành viên...</p>
               ) : (
-                <table className="benefits-table">
-                  <thead>
-                    <tr>
-                      <th>Hạng thẻ</th>
-                      <th>Chi tiêu tối thiểu / năm</th>
-                      <th>Quyền lợi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tiers.map(t => (
-                      <tr key={t.code} style={t.code === currentTier ? { background: 'rgba(251, 191, 36, 0.08)' } : {}}>
-                        <td style={t.code === currentTier ? { color: '#fbbf24', fontWeight: 800 } : { fontWeight: 600 }}>
-                          {t.name} ({t.code}){t.code === currentTier ? ' • Hạng của bạn' : ''}
-                        </td>
-                        <td>{Number(t.minSpend || 0).toLocaleString('vi-VN')} ₫</td>
-                        <td>{t.description || '—'}</td>
+                <div className="pf-table-wrap">
+                  <table className="pf-table">
+                    <thead>
+                      <tr>
+                        <th>Hạng thẻ</th>
+                        <th>Chi tiêu tối thiểu / năm</th>
+                        <th>Quyền lợi</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {tiers.map(t => (
+                        <tr key={t.code} className={t.code === currentTier ? 'is-current' : ''}>
+                          <td>
+                            <span className={`pf-tier-dot pf-tier-${String(t.code).toLowerCase()}`} />
+                            <strong>{t.name}</strong>
+                            {t.code === currentTier && <span className="pf-current-tag">Hạng của bạn</span>}
+                          </td>
+                          <td>{formatVnd(t.minSpend)}</td>
+                          <td>{t.description || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </div>
+            </>
           )}
 
-          {/* ──────── TAB 2.5: VÉ CỦA TÔI (LỊCH SỬ ĐẶT VÉ) ──────── */}
+          {/* ──────── VÉ CỦA TÔI ──────── */}
           {activeTab === TABS.BOOKINGS && (
-            <div>
-              <div className="profile-card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <>
+              <header className="pf-card-head">
                 <div>
-                  <h3>
-                    <Ticket size={22} className="text-primary" /> Lịch sử đặt vé & Vé của tôi
-                  </h3>
-                  <p>Quản lý các vé xem phim đã đặt, tiếp tục thanh toán hoặc hủy vé chờ</p>
+                  <h2>Vé của tôi</h2>
+                  <p>Xem vé đã mua, tiếp tục thanh toán hoặc gửi yêu cầu huỷ vé.</p>
                 </div>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={fetchBookings}
-                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: '0.85rem' }}
-                >
-                  <RotateCcw size={15} /> Làm mới
+                <button type="button" className="pf-btn pf-btn-ghost" onClick={fetchBookings} disabled={bookingsLoading}>
+                  <RotateCcw size={15} className={bookingsLoading ? 'spin-animate' : ''} /> Làm mới
                 </button>
+              </header>
+
+              <div className="pf-filter" role="tablist" aria-label="Lọc vé">
+                {[
+                  { id: 'CONFIRMED', label: 'Đã thanh toán', count: paidBookings.length },
+                  { id: 'PENDING', label: 'Chờ thanh toán', count: pendingBookings.length },
+                  { id: 'ALL', label: 'Tất cả', count: bookings.length },
+                ].map(f => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={bookingFilterStatus === f.id}
+                    className={bookingFilterStatus === f.id ? 'active' : ''}
+                    onClick={() => setBookingFilterStatus(f.id)}
+                  >
+                    {f.label} <span className="pf-count">{f.count}</span>
+                  </button>
+                ))}
               </div>
 
-              {/* Filter Tabs: Mặc định chỉ hiển thị vé đã thanh toán */}
-              <div style={{ display: 'flex', gap: 10, margin: '14px 0 18px 0', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: 12 }}>
-                <button
-                  type="button"
-                  onClick={() => setBookingFilterStatus('CONFIRMED')}
-                  style={{
-                    padding: '8px 18px',
-                    borderRadius: 20,
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: 'none',
-                    background: bookingFilterStatus === 'CONFIRMED' ? 'var(--primary)' : 'rgba(255,255,255,0.06)',
-                    color: bookingFilterStatus === 'CONFIRMED' ? '#fff' : 'var(--text-secondary)',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  🎟️ Vé đã thanh toán ({bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'SUCCESS').length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBookingFilterStatus('ALL')}
-                  style={{
-                    padding: '8px 18px',
-                    borderRadius: 20,
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: 'none',
-                    background: bookingFilterStatus === 'ALL' ? 'var(--primary)' : 'rgba(255,255,255,0.06)',
-                    color: bookingFilterStatus === 'ALL' ? '#fff' : 'var(--text-secondary)',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  📜 Tất cả lịch sử ({bookings.length})
-                </button>
-              </div>
+              {bookingsLoading && bookings.length === 0 ? (
+                <div className="pf-empty"><RotateCcw size={28} className="spin-animate" /><span>Đang tải danh sách vé...</span></div>
+              ) : displayedBookings.length === 0 ? (
+                <div className="pf-empty">
+                  <Ticket size={40} />
+                  <strong>
+                    {bookingFilterStatus === 'CONFIRMED' ? 'Bạn chưa có vé đã thanh toán'
+                      : bookingFilterStatus === 'PENDING' ? 'Không có đơn chờ thanh toán'
+                        : 'Chưa có lịch sử đặt vé'}
+                  </strong>
+                  <span>Chọn phim và suất chiếu để đặt vé ngay.</span>
+                  <Link to="/movies" className="pf-btn pf-btn-red">Khám phá phim</Link>
+                </div>
+              ) : (
+                <div className="pf-bookings">
+                  {displayedBookings.map(b => {
+                    const isPending = b.status === 'PAYMENT_PENDING';
+                    const isConfirmed = b.status === 'CONFIRMED' || b.status === 'SUCCESS';
+                    const attempt = paymentAttempts[b.bookingId];
+                    const st = BOOKING_STATUS[b.status] || { label: b.status, tone: 'muted', icon: Clock };
+                    const StatusIcon = st.icon;
+                    const canPay = isPending && attempt === 'NONE' && b.paymentDeadline && Date.parse(b.paymentDeadline) > Date.now();
+                    const canRefund = isConfirmed && b.refundRequestStatus !== 'PENDING'
+                      && (!b.showtimeStart || Date.parse(b.showtimeStart) > Date.now());
+                    const seats = b.seatLabels?.length ? b.seatLabels : [];
+                    const amount = Number(b.finalAmount ?? b.totalBaseAmount ?? 0);
 
-              {(() => {
-                const displayedBookings = bookingFilterStatus === 'CONFIRMED'
-                  ? bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'SUCCESS')
-                  : bookings;
+                    return (
+                      <article key={b.bookingId} className={`pf-bk pf-bk-${st.tone}`}>
+                        <div className="pf-bk-poster">
+                          {b.posterUrl ? <img src={b.posterUrl} alt="" loading="lazy" /> : <Film size={24} />}
+                        </div>
 
-                if (bookingsLoading) {
-                  return (
-                    <div style={{ textAlign: 'center', padding: '50px 20px', color: 'var(--text-secondary)' }}>
-                      <RotateCcw size={32} className="spin-animate" style={{ margin: '0 auto 12px' }} />
-                      <p>Đang tải danh sách vé của bạn...</p>
-                    </div>
-                  );
-                }
-
-                if (displayedBookings.length === 0) {
-                  return (
-                    <div style={{ textAlign: 'center', padding: '60px 20px', border: '1px dashed var(--border-subtle)', borderRadius: 14 }}>
-                      <Ticket size={48} style={{ color: 'var(--text-muted)', margin: '0 auto 14px' }} />
-                      <h4 style={{ color: '#fff', marginBottom: 8 }}>
-                        {bookingFilterStatus === 'CONFIRMED' ? 'Bạn chưa có vé đã thanh toán nào' : 'Chưa có lịch sử giao dịch'}
-                      </h4>
-                      <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: 20 }}>
-                        Hãy khám phá ngay các tựa phim bom tấn đang chiếu tại CGV và trải nghiệm điện ảnh đỉnh cao!
-                      </p>
-                      <a href="/movies" className="btn-primary" style={{ display: 'inline-flex', padding: '10px 22px', fontSize: '0.88rem' }}>
-                        Khám phá phim ngay
-                      </a>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    {displayedBookings.map(b => {
-                      const isPending = b.status === 'PAYMENT_PENDING';
-                      const isConfirmed = b.status === 'CONFIRMED' || b.status === 'SUCCESS';
-                      const isCancelled = b.status === 'CANCELLED';
-                      const isExpired = b.status === 'EXPIRED';
-                      const attempt = paymentAttempts[b.bookingId];
-
-                      const statusBg = isConfirmed
-                        ? 'rgba(16, 185, 129, 0.15)'
-                        : isPending
-                        ? 'rgba(245, 158, 11, 0.15)'
-                        : 'rgba(239, 68, 68, 0.15)';
-                      const statusColor = isConfirmed
-                        ? '#10b981'
-                        : isPending
-                        ? '#f59e0b'
-                        : '#ef4444';
-                      const statusText = isConfirmed
-                        ? '✓ ĐÃ THANH TOÁN'
-                        : isPending
-                        ? '⏳ CHỜ THANH TOÁN'
-                        : isCancelled
-                        ? '✕ ĐÃ HỦY'
-                        : b.status === 'REFUNDED'
-                        ? '↺ ĐÃ HOÀN TIỀN'
-                        : b.status === 'USED'
-                        ? '✓ ĐÃ SỬ DỤNG'
-                        : '✕ HẾT HẠN';
-
-                      return (
-                        <div
-                          key={b.bookingId}
-                          style={{
-                            background: 'rgba(255, 255, 255, 0.03)',
-                            border: `1px solid ${isPending ? 'rgba(245, 158, 11, 0.3)' : 'var(--border-subtle)'}`,
-                            borderRadius: 12,
-                            padding: '18px 20px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 12
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div>
-                              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginRight: 8 }}>MÃ ĐƠN:</span>
-                              <strong style={{ color: 'var(--primary-hover)', fontFamily: 'monospace', fontSize: '0.95rem' }}>
-                                {b.bookingId}
-                              </strong>
-                            </div>
-                            <span
-                              style={{
-                                background: statusBg,
-                                color: statusColor,
-                                padding: '4px 10px',
-                                borderRadius: 6,
-                                fontSize: '0.78rem',
-                                fontWeight: 700,
-                                letterSpacing: '0.5px'
-                              }}
-                            >
-                              {statusText}
-                            </span>
+                        <div className="pf-bk-main">
+                          <div className="pf-bk-top">
+                            <h3 className="pf-bk-title">{b.movieTitle || 'Vé xem phim'}</h3>
+                            <span className={`pf-status pf-status-${st.tone}`}><StatusIcon size={13} /> {st.label}</span>
                           </div>
 
-                          {/* Thông tin phim & rạp */}
-                          {(b.movieTitle || b.cinemaName) && (
-                            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 10 }}>
-                              {b.movieTitle && (
-                                <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#fff', marginBottom: 2 }}>
-                                  {b.movieTitle}
-                                </div>
+                          <div className="pf-bk-meta">
+                            {b.showtimeStart && <span><Clock size={14} /> {formatShowtime(b.showtimeStart)}</span>}
+                            {(b.cinemaName || b.roomName) && (
+                              <span><MapPin size={14} /> {[b.cinemaName, b.roomName].filter(Boolean).join(' · ')}</span>
+                            )}
+                          </div>
+
+                          <div className="pf-bk-seats">
+                            {seats.length > 0
+                              ? seats.map(s => <span key={s} className="pf-seat">{s}</span>)
+                              : <span className="pf-muted">{b.seatIds?.length || 0} ghế</span>}
+                            <span className="pf-bk-code" title={b.bookingId}>Mã đơn: {shortCode(b.bookingId)}</span>
+                          </div>
+
+                          {(b.refundRequestStatus || isPending || b.status === 'CANCELLED' || b.status === 'REFUNDED') && (
+                            <div className="pf-bk-notes">
+                              {isConfirmed && b.refundRequestStatus === 'PENDING' && (
+                                <span role="status" className="pf-note-warn">Đã gửi yêu cầu huỷ vé · đang chờ rạp xử lý</span>
                               )}
-                              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                                {b.cinemaName || ''}
-                                {b.roomName ? ` • ${b.roomName}` : ''}
-                                {b.showtimeStart ? ` • ${new Date(b.showtimeStart).toLocaleString('vi-VN')}` : ''}
-                              </div>
+                              {isConfirmed && b.refundRequestStatus === 'REJECTED' && (
+                                <span role="status" className="pf-note-bad">
+                                  Yêu cầu huỷ bị từ chối{b.refundRequestNote ? `: ${b.refundRequestNote}` : ''}
+                                </span>
+                              )}
+                              {b.status === 'REFUNDED' && (
+                                <span className="pf-muted">Đã hoàn tiền{b.refundRequestStatus === 'APPROVED' ? ' theo yêu cầu huỷ vé của bạn' : ''}</span>
+                              )}
+                              {b.status === 'CANCELLED' && <span className="pf-muted">Đơn đã huỷ · ghế đã được trả lại</span>}
+                              {isPending && attempt === 'NONE' && b.paymentDeadline && Date.parse(b.paymentDeadline) > Date.now() && (
+                                <span className="pf-note-warn">Thanh toán trước {formatClock(b.paymentDeadline)} để giữ ghế</span>
+                              )}
+                              {isPending && attempt && attempt !== 'NONE' && (
+                                <span role="status" className="pf-note-warn">
+                                  {attempt === 'PENDING' ? 'Đang chờ xác minh giao dịch VNPay' : 'Cần kiểm tra kết quả giao dịch trước khi thao tác tiếp'}
+                                </span>
+                              )}
                             </div>
                           )}
+                        </div>
 
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, fontSize: '0.86rem', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 12 }}>
-                            <div>
-                              <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.78rem' }}>Số lượng ghế:</span>
-                              <strong style={{ color: '#fff', fontSize: '0.92rem' }}>
-                                {(b.seatLabels?.length || b.seatIds?.length || 0)} ghế
-                                {b.seatLabels && b.seatLabels.length > 0 && (
-                                  <span style={{ color: '#e71a0f', marginLeft: 6, fontWeight: 700 }}>
-                                    ({b.seatLabels.join(', ')})
-                                  </span>
-                                )}
-                              </strong>
-                            </div>
-                            <div>
-                              <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.78rem' }}>Tổng thanh toán:</span>
-                              <strong style={{ color: '#fff', fontSize: '1rem' }}>
-                                {(b.finalAmount || b.totalBaseAmount || 0).toLocaleString('vi-VN')} đ
-                              </strong>
-                            </div>
-                            {b.discountAmount > 0 && (
-                              <div>
-                                <span style={{ color: 'var(--text-muted)', display: 'block', fontSize: '0.78rem' }}>Đã giảm:</span>
-                                <strong style={{ color: '#10b981' }}>
-                                  -{Number(b.discountAmount).toLocaleString('vi-VN')} đ
-                                </strong>
-                              </div>
-                            )}
+                        <div className="pf-bk-side">
+                          <div className="pf-bk-amount">
+                            <span>{isConfirmed || b.status === 'USED' ? 'Đã thanh toán' : 'Tổng tiền'}</span>
+                            <strong>{formatVnd(amount)}</strong>
+                            {Number(b.discountAmount) > 0 && <em>Đã giảm {formatVnd(b.discountAmount)}</em>}
                           </div>
-
-                          {/* Actions: CHỈ VÉ ĐÃ THANH TOÁN MỚI CÓ MÃ VẠCH SOÁT VÉ */}
-                          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center', paddingTop: 8, borderTop: '1px dashed rgba(255,255,255,0.06)', flexWrap: 'wrap' }}>
-                            {isConfirmed && (
-                              <button
-                                type="button"
-                                className="btn-primary"
-                                onClick={() => setSelectedTicketModal(b)}
-                                style={{ padding: '8px 16px', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700 }}
-                              >
-                                <ScanLine size={16} /> Xem vé & Mã vạch soát vé
+                          <div className="pf-bk-actions">
+                            {(isConfirmed || b.status === 'USED') && (
+                              <button type="button" className="pf-btn pf-btn-red pf-btn-sm" onClick={() => setSelectedTicketModal(b)}>
+                                <ScanLine size={15} /> Xem vé
                               </button>
                             )}
-
-                            {isConfirmed && b.refundRequestStatus === 'PENDING' && (
-                              <span role="status" style={{ fontSize: '0.82rem', color: '#fbbf24' }}>
-                                Đã gửi yêu cầu hủy vé • Đang chờ rạp xử lý
-                              </span>
-                            )}
-                            {isConfirmed && b.refundRequestStatus === 'REJECTED' && (
-                              <span role="status" style={{ fontSize: '0.82rem', color: '#f87171' }}>
-                                Yêu cầu hủy bị từ chối{b.refundRequestNote ? `: ${b.refundRequestNote}` : ''}
-                              </span>
-                            )}
-                            {isConfirmed && b.refundRequestStatus !== 'PENDING'
-                              && (!b.showtimeStart || Date.parse(b.showtimeStart) > Date.now()) && (
-                              <button
-                                type="button"
-                                className="btn-secondary"
-                                onClick={() => handleRequestRefund(b)}
-                                style={{ padding: '7px 14px', fontSize: '0.82rem', color: '#f87171' }}
-                              >
-                                {b.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu hủy' : 'Yêu cầu hủy vé'}
+                            {canRefund && (
+                              <button type="button" className="pf-btn pf-btn-danger pf-btn-sm" onClick={() => handleRequestRefund(b)}>
+                                {b.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu huỷ' : 'Yêu cầu huỷ vé'}
                               </button>
                             )}
-                            {b.status === 'REFUNDED' && (
-                              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                Đã hoàn tiền{b.refundRequestStatus === 'APPROVED' ? ' theo yêu cầu hủy vé của bạn' : ''}
-                              </span>
+                            {canPay && (
+                              <button type="button" className="pf-btn pf-btn-red pf-btn-sm" onClick={() => handlePayPendingBooking(b)}>
+                                <CreditCard size={15} /> Thanh toán ngay
+                              </button>
                             )}
-
-                              {isPending && (
-                              <>
-                                  {attempt === 'NONE' && <button
-                                  type="button"
-                                  className="btn-secondary"
-                                  onClick={() => handleCancelPendingBooking(b.bookingId)}
-                                  style={{ padding: '7px 14px', fontSize: '0.82rem', color: '#f87171' }}
-                                >
-                                  Hủy vé
-                                  </button>}
-                                  {attempt === 'NONE' && b.paymentDeadline && Date.parse(b.paymentDeadline) > Date.now() && <button
-                                  type="button"
-                                  className="btn-primary"
-                                  onClick={() => handlePayPendingBooking(b)}
-                                  style={{ padding: '7px 18px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6 }}
-                                >
-                                  <CreditCard size={15} /> Thanh toán qua VNPAY
-                                  </button>}
-                                  {attempt !== 'NONE' && <span role="status" style={{ fontSize: '0.82rem', color: '#fbbf24' }}>
-                                    {attempt === 'PENDING' ? 'Đang chờ xác minh VNPay' : 'Kiểm tra kết quả giao dịch trước khi thao tác tiếp'}
-                                  </span>}
-                                  {attempt !== 'NONE' && <button type="button" className="btn-secondary" onClick={fetchBookings}>
-                                    Kiểm tra lại
-                                  </button>}
-                              </>
+                            {isPending && attempt === 'NONE' && (
+                              <button type="button" className="pf-btn pf-btn-danger pf-btn-sm" onClick={() => handleCancelPendingBooking(b.bookingId)}>
+                                Huỷ đơn
+                              </button>
                             )}
-
-                            {isCancelled && (
-                              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                Đã hủy • Ghế đã được nhả về hệ thống
-                              </span>
+                            {isPending && attempt && attempt !== 'NONE' && (
+                              <button type="button" className="pf-btn pf-btn-ghost pf-btn-sm" onClick={fetchBookings}>
+                                Kiểm tra lại
+                              </button>
                             )}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
 
-          {/* ──────── TAB 3: BẢO MẬT & ĐỔI MẬT KHẨU ──────── */}
+          {/* ──────── ĐỔI MẬT KHẨU ──────── */}
           {activeTab === TABS.SECURITY && (
-            <div>
-              <div className="profile-card-header">
-                <h3>
-                  <Lock size={22} className="text-primary" /> Đổi mật khẩu đăng nhập
-                </h3>
-                <p>Để đảm bảo an toàn tài khoản, vui lòng nhập mật khẩu hiện tại trước khi tạo mật khẩu mới</p>
-              </div>
-
-              <div className="security-section">
-                <div className="security-tip">
-                  <ShieldCheck size={24} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <div>
-                    <strong>Mẹo bảo mật:</strong> Mật khẩu nên có ít nhất 6 ký tự, kết hợp chữ cái, chữ số và ký tự đặc biệt để tài khoản an toàn tuyệt đối.
-                  </div>
+            <>
+              <header className="pf-card-head">
+                <div>
+                  <h2>Đổi mật khẩu</h2>
+                  <p>Nhập mật khẩu hiện tại trước khi đặt mật khẩu mới.</p>
                 </div>
+              </header>
 
-                <form onSubmit={handleChangePassword}>
-                  <div className="auth-form-group" style={{ marginBottom: 18 }}>
-                    <label className="auth-label">Mật khẩu hiện tại (mật khẩu cũ)</label>
-                    <div className="auth-input-wrap">
-                      <Lock size={16} className="auth-input-icon" />
-                      <input
-                        type={showOld ? 'text' : 'password'}
-                        className="auth-input auth-input-icon-left auth-input-icon-right"
-                        placeholder="Nhập mật khẩu đang dùng..."
-                        value={pwdForm.oldPassword}
-                        onChange={(e) => setPwdForm({ ...pwdForm, oldPassword: e.target.value })}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="auth-input-toggle"
-                        onClick={() => setShowOld((v) => !v)}
-                        tabIndex={-1}
-                      >
-                        {showOld ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="auth-form-group" style={{ marginBottom: 18 }}>
-                    <label className="auth-label">Mật khẩu mới (tối thiểu 6 ký tự)</label>
-                    <div className="auth-input-wrap">
-                      <Lock size={16} className="auth-input-icon" />
-                      <input
-                        type={showNew ? 'text' : 'password'}
-                        className="auth-input auth-input-icon-left auth-input-icon-right"
-                        placeholder="Nhập mật khẩu mới..."
-                        value={pwdForm.newPassword}
-                        onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })}
-                        required
-                        minLength={6}
-                      />
-                      <button
-                        type="button"
-                        className="auth-input-toggle"
-                        onClick={() => setShowNew((v) => !v)}
-                        tabIndex={-1}
-                      >
-                        {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="auth-form-group" style={{ marginBottom: 24 }}>
-                    <label className="auth-label">Xác nhận mật khẩu mới</label>
-                    <div className="auth-input-wrap">
-                      <Lock size={16} className="auth-input-icon" />
-                      <input
-                        type={showConfirm ? 'text' : 'password'}
-                        className="auth-input auth-input-icon-left auth-input-icon-right"
-                        placeholder="Nhập lại mật khẩu mới..."
-                        value={pwdForm.confirmPassword}
-                        onChange={(e) => setPwdForm({ ...pwdForm, confirmPassword: e.target.value })}
-                        required
-                        minLength={6}
-                      />
-                      <button
-                        type="button"
-                        className="auth-input-toggle"
-                        onClick={() => setShowConfirm((v) => !v)}
-                        tabIndex={-1}
-                      >
-                        {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="profile-actions">
-                    <button
-                      type="submit"
-                      className="btn-primary"
-                      disabled={pwdLoading}
-                      style={{ minWidth: 160 }}
-                    >
-                      {pwdLoading ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
-                    </button>
-                  </div>
-                </form>
+              <div className="pf-tip">
+                <ShieldCheck size={20} />
+                <span>Mật khẩu nên có ít nhất 6 ký tự, kết hợp chữ cái, chữ số và ký tự đặc biệt.</span>
               </div>
-            </div>
+
+              <form onSubmit={handleChangePassword} className="pf-form pf-form-narrow">
+                {[
+                  { key: 'oldPassword', label: 'Mật khẩu hiện tại', show: showOld, toggle: setShowOld, placeholder: 'Nhập mật khẩu đang dùng' },
+                  { key: 'newPassword', label: 'Mật khẩu mới', show: showNew, toggle: setShowNew, placeholder: 'Tối thiểu 6 ký tự', min: 6 },
+                  { key: 'confirmPassword', label: 'Xác nhận mật khẩu mới', show: showConfirm, toggle: setShowConfirm, placeholder: 'Nhập lại mật khẩu mới', min: 6 },
+                ].map(f => (
+                  <label key={f.key} className="pf-field">
+                    <span className="pf-label">{f.label}</span>
+                    <span className="pf-input-wrap">
+                      <Lock size={16} />
+                      <input
+                        type={f.show ? 'text' : 'password'}
+                        className="pf-input"
+                        placeholder={f.placeholder}
+                        value={pwdForm[f.key]}
+                        onChange={(e) => setPwdForm({ ...pwdForm, [f.key]: e.target.value })}
+                        required
+                        minLength={f.min}
+                        autoComplete={f.key === 'oldPassword' ? 'current-password' : 'new-password'}
+                      />
+                      <button
+                        type="button"
+                        className="pf-eye"
+                        onClick={() => f.toggle(v => !v)}
+                        aria-label={f.show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      >
+                        {f.show ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </span>
+                  </label>
+                ))}
+
+                {pwdForm.confirmPassword && pwdForm.newPassword !== pwdForm.confirmPassword && (
+                  <p className="pf-field-error">Mật khẩu xác nhận chưa khớp.</p>
+                )}
+
+                <div className="pf-actions">
+                  <button type="submit" className="pf-btn pf-btn-red" disabled={pwdLoading}>
+                    {pwdLoading ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+                  </button>
+                </div>
+              </form>
+            </>
           )}
 
-          {/* ──────── TAB 4: GOOGLE ──────── */}
+          {/* ──────── GOOGLE ──────── */}
           {activeTab === TABS.SOCIAL && (
-            <div>
-              <div className="profile-card-header">
-                <h3>
-                  <Share2 size={22} className="text-primary" /> Đăng nhập Google
-                </h3>
-                <p>
-                  Sử dụng nút Google ở màn đăng nhập. Trang này không liên kết hoặc hủy liên kết tài khoản.
-                </p>
-              </div>
-
-              <div className="social-connect-list">
-                {/* Google */}
-                <div className="social-connect-item">
-                  <div className="social-connect-left">
-                    <div className="social-connect-icon">
-                      <GoogleIcon />
-                    </div>
-                    <div className="social-connect-info">
-                      <h4>Google</h4>
-                      <p>Trạng thái liên kết được quản lý trong Keycloak, không thay đổi tại đây.</p>
-                    </div>
-                  </div>
-
+            <>
+              <header className="pf-card-head">
+                <div>
+                  <h2>Đăng nhập Google</h2>
+                  <p>Dùng nút "Tiếp tục với Google" ở màn đăng nhập. Trang này không liên kết hoặc huỷ liên kết tài khoản.</p>
                 </div>
+              </header>
 
+              <div className="pf-social">
+                <div className="pf-social-icon"><GoogleIcon /></div>
+                <div>
+                  <strong>Google</strong>
+                  <p>Trạng thái liên kết được quản lý trong Keycloak, không thay đổi tại đây.</p>
+                </div>
               </div>
-
-            </div>
+            </>
           )}
         </main>
       </div>
 
-      {/* Hộp thoại gửi yêu cầu hủy vé */}
+      {/* Hộp thoại gửi yêu cầu huỷ vé */}
       {refundTarget && (
-        <div className="modal-backdrop" onClick={closeRefundDialog}>
+        <div className="pf-dialog-backdrop" onClick={closeRefundDialog}>
           <div
-            className="auth-modal-box"
+            className="pf-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="refund-dialog-title"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 460 }}
           >
-            <button type="button" onClick={closeRefundDialog} className="modal-close-btn" aria-label="Đóng">
-              <X size={20} />
+            <button type="button" onClick={closeRefundDialog} className="pf-dialog-close" aria-label="Đóng">
+              <X size={18} />
             </button>
-            <h3 id="refund-dialog-title" style={{ margin: '0 0 6px', color: '#fff', fontSize: '1.15rem' }}>
-              {refundTarget.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu hủy vé' : 'Yêu cầu hủy vé'}
+            <h3 id="refund-dialog-title">
+              {refundTarget.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu huỷ vé' : 'Yêu cầu huỷ vé'}
             </h3>
-            <p style={{ margin: '0 0 14px', color: 'var(--text-muted)', fontSize: '0.86rem', lineHeight: 1.5 }}>
-              {refundTarget.movieTitle ? <strong style={{ color: '#fff' }}>{refundTarget.movieTitle}</strong> : 'Vé'}
-              {refundTarget.seatLabels?.length ? ` • Ghế ${refundTarget.seatLabels.join(', ')}` : ''}
+            <p className="pf-dialog-text">
+              {refundTarget.movieTitle ? <strong>{refundTarget.movieTitle}</strong> : 'Vé'}
+              {refundTarget.seatLabels?.length ? ` · Ghế ${refundTarget.seatLabels.join(', ')}` : ''}
               <br />
               Rạp sẽ xem xét và hoàn tiền qua VNPay nếu yêu cầu được duyệt.
             </p>
             {refundTarget.refundRequestStatus === 'REJECTED' && refundTarget.refundRequestNote && (
-              <p role="note" style={{ margin: '0 0 14px', color: '#f87171', fontSize: '0.84rem' }}>
-                Lần trước bị từ chối: {refundTarget.refundRequestNote}
-              </p>
+              <p role="note" className="pf-note-bad">Lần trước bị từ chối: {refundTarget.refundRequestNote}</p>
             )}
             <form onSubmit={submitRefundRequest}>
-              <label className="auth-label" htmlFor="refund-reason">Lý do hủy vé</label>
+              <label className="pf-label" htmlFor="refund-reason">Lý do huỷ vé</label>
               <textarea
                 id="refund-reason"
-                className="auth-input"
+                className="pf-textarea"
                 rows={4}
                 maxLength={500}
                 placeholder="Ví dụ: Tôi có việc đột xuất, không thể đến xem phim"
@@ -1165,15 +967,12 @@ export default function ProfilePage({ onOpenAuth }) {
                 onChange={(e) => setRefundReason(e.target.value)}
                 disabled={refundSubmitting}
                 autoFocus
-                style={{ resize: 'vertical', fontFamily: 'inherit' }}
               />
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
-                <button type="button" className="btn-secondary" onClick={closeRefundDialog} disabled={refundSubmitting}
-                  style={{ padding: '8px 16px', fontSize: '0.86rem' }}>
+              <div className="pf-dialog-actions">
+                <button type="button" className="pf-btn pf-btn-ghost" onClick={closeRefundDialog} disabled={refundSubmitting}>
                   Đóng
                 </button>
-                <button type="submit" className="btn-primary" disabled={refundSubmitting || !refundReason.trim()}
-                  style={{ padding: '8px 18px', fontSize: '0.86rem' }}>
+                <button type="submit" className="pf-btn pf-btn-red" disabled={refundSubmitting || !refundReason.trim()}>
                   {refundSubmitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
                 </button>
               </div>
@@ -1182,7 +981,6 @@ export default function ProfilePage({ onOpenAuth }) {
         </div>
       )}
 
-      {/* Ticket Detail Modal with Barcode & Print Receipt */}
       {selectedTicketModal && (
         <TicketDetailModal
           booking={selectedTicketModal}
@@ -1192,4 +990,3 @@ export default function ProfilePage({ onOpenAuth }) {
     </div>
   );
 }
-

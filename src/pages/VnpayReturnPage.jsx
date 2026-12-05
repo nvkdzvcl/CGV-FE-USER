@@ -1,10 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { CheckCircle2, XCircle, ArrowRight, Home, Ticket, Clock, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Check, X, Ticket, RefreshCw, AlertTriangle } from 'lucide-react';
 import { ApiService } from '../services/api';
 import { realtime } from '../services/realtimeService';
 import { useAuth } from '../hooks/useAuth';
-import QRCode from 'qrcode';
+import TicketDetailModal from '../components/TicketDetailModal';
+import '../styles/vnpay-return.css';
+
+function formatShowtime(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' });
+  const day = d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+  return `${time} · ${day.charAt(0).toUpperCase()}${day.slice(1)}`;
+}
 
 const VNPAY_ERROR_CODES = {
   '07': 'Trừ tiền thành công nhưng giao dịch bị nghi ngờ gian lận.',
@@ -30,15 +39,10 @@ export default function VnpayReturnPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [bookingDetails, setBookingDetails] = useState(null);
-  const [qrDataUrl, setQrDataUrl] = useState('');
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [accessNotice, setAccessNotice] = useState('');
-
-  useEffect(() => {
-    if (bookingDetails?.status !== 'CONFIRMED' || !bookingDetails.bookingId) return;
-    QRCode.toDataURL(`CGV_TICKET_${bookingDetails.bookingId}`, { width: 320, margin: 2 })
-      .then(setQrDataUrl).catch(() => setQrDataUrl(''));
-  }, [bookingDetails]);
+  const [showTicket, setShowTicket] = useState(false);
+  const [failedBooking, setFailedBooking] = useState(null);
 
   // Extract VNPAY query params
   const vnp_ResponseCode = searchParams.get('vnp_ResponseCode');
@@ -163,6 +167,17 @@ export default function VnpayReturnPage() {
     };
   }, [vnp_ResponseCode, vnp_TxnRef, cleanBookingId, currentUser?.id]);
 
+  // Thanh toán thất bại: lấy lại đơn để biết ghế nào được nhả
+  useEffect(() => {
+    if (loading || isSuccess || awaitingConfirmation || !currentUser?.id) return;
+    if (!cleanBookingId || cleanBookingId.length !== 36) return;
+    let active = true;
+    ApiService.getBookingById(cleanBookingId)
+      .then(b => { if (active) setFailedBooking(b?.data || b); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [loading, isSuccess, awaitingConfirmation, cleanBookingId, currentUser?.id]);
+
   // Format VNPAY PayDate: YYYYMMDDHHmmss -> DD/MM/YYYY HH:mm
   const formatPayDate = (raw) => {
     if (!raw || raw.length < 14) return new Date().toLocaleString('vi-VN');
@@ -174,192 +189,103 @@ export default function VnpayReturnPage() {
     return `${d}/${m}/${y} ${h}:${min}`;
   };
 
+  const receiptBooking = bookingDetails || failedBooking;
+  const ticketCode = cleanBookingId ? `CGV-${cleanBookingId.replace(/-/g, '').slice(0, 10).toUpperCase()}` : (vnp_TxnRef || '—');
+  const seatText = receiptBooking?.seatLabels?.length ? receiptBooking.seatLabels.join(', ') : '';
+  const cinemaLine = [receiptBooking?.cinemaName, receiptBooking?.roomName].filter(Boolean).join(' · ');
+  const paidAmount = receiptBooking?.finalAmount ?? actualAmount;
+  const paidOk = vnp_ResponseCode === '00';
+
   return (
-    <div style={{
-      minHeight: '80vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '40px 20px',
-      background: 'radial-gradient(ellipse at top, rgba(229, 9, 20, 0.08) 0%, rgba(10, 10, 15, 1) 70%)'
-    }}>
-      <div style={{
-        maxWidth: 580,
-        width: '100%',
-        background: 'rgba(22, 22, 30, 0.95)',
-        border: `1px solid ${isSuccess ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-        borderRadius: 20,
-        padding: '36px 30px',
-        boxShadow: isSuccess
-          ? '0 20px 50px rgba(16, 185, 129, 0.12)'
-          : '0 20px 50px rgba(239, 68, 68, 0.12)',
-        textAlign: 'center',
-        backdropFilter: 'blur(16px)'
-      }}>
-        {loading ? (
-          <div style={{ padding: '60px 20px' }}>
-            <RefreshCw size={48} className="spin-animate" style={{ color: 'var(--primary)', margin: '0 auto 20px' }} />
-            <h3 style={{ color: '#fff', marginBottom: 8, fontSize: '1.3rem' }}>Đang xác thực giao dịch...</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              Vui lòng không tắt hoặc tải lại trang trong giây lát.
-            </p>
+    <div className="vr-page">
+      {loading ? (
+        <section className="vr-card" aria-live="polite">
+          <div className="vr-ring" aria-hidden="true" />
+          <h1 className="vr-title">Đang xác thực giao dịch...</h1>
+          <p className="vr-desc">
+            Hệ thống đang kiểm tra kết quả thanh toán từ VNPay, vui lòng không tắt trình duyệt hoặc tải lại trang lúc này.
+          </p>
+        </section>
+      ) : awaitingConfirmation ? (
+        <section className="vr-card" aria-live="polite">
+          <div className="vr-ring is-amber" aria-hidden="true" />
+          <h1 className="vr-title">Đang xác nhận vé...</h1>
+          <p className="vr-desc">
+            {accessNotice || 'VNPay đã trả kết quả; vé chỉ có hiệu lực khi đơn được xác nhận. Giữ mã đơn dưới đây để tra soát.'}
+          </p>
+          <div className="vr-receipt">
+            <div className="vr-row"><span>Mã đặt vé:</span><strong className="vr-mono">{ticketCode}</strong></div>
           </div>
-        ) : awaitingConfirmation ? (
-          <div>
-            <Clock size={48} style={{ color: '#f59e0b', margin: '0 auto 20px' }} />
-            <h2 style={{ color: '#fff' }}>Đang xác nhận vé</h2>
-            <p style={{ color: 'var(--text-secondary)' }}>{accessNotice || `VNPay đã trả kết quả; vé chỉ có hiệu lực khi đơn được xác nhận. Giữ mã đơn ${cleanBookingId} để tra soát. Vé sẽ được gửi tới email đã cung cấp sau khi xác nhận.`}</p>
-            <button className="btn-secondary" onClick={() => window.location.reload()}>Kiểm tra lại</button>
+          <div className="vr-actions">
+            <button type="button" className="vr-btn vr-btn-red" onClick={() => window.location.reload()}>
+              <RefreshCw size={17} /> Kiểm tra lại
+            </button>
+            <button type="button" className="vr-btn" onClick={() => navigate('/')}>Về trang chủ</button>
           </div>
-        ) : isSuccess ? (
-          <div>
-            {/* Success Icon */}
-            <div style={{
-              width: 80,
-              height: 80,
-              borderRadius: '50%',
-              background: 'rgba(16, 185, 129, 0.15)',
-              border: '2px solid #10b981',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 20px',
-              color: '#10b981'
-            }}>
-              <CheckCircle2 size={46} />
+        </section>
+      ) : isSuccess ? (
+        <section className="vr-card is-success">
+          <div className="vr-icon is-success"><Check size={46} strokeWidth={2.4} /></div>
+          <h1 className="vr-title is-success">Đặt vé thành công!</h1>
+          <div className="vr-receipt">
+            <div className="vr-receipt-head">Thông tin giao dịch</div>
+            <div className="vr-row"><span>Mã đặt vé:</span><strong className="vr-mono">{ticketCode}</strong></div>
+            {vnp_TransactionNo && <div className="vr-row"><span>Mã GD VNPay:</span><strong>{vnp_TransactionNo}</strong></div>}
+            {receiptBooking?.movieTitle && <div className="vr-row"><span>Phim:</span><strong>{receiptBooking.movieTitle}</strong></div>}
+            {receiptBooking?.showtimeStart && <div className="vr-row"><span>Suất chiếu:</span><strong>{formatShowtime(receiptBooking.showtimeStart)}</strong></div>}
+            {cinemaLine && <div className="vr-row"><span>Rạp:</span><strong>{cinemaLine}</strong></div>}
+            {seatText && <div className="vr-row"><span>Ghế:</span><strong>{seatText}</strong></div>}
+            <div className="vr-row"><span>Thời gian:</span><strong>{formatPayDate(vnp_PayDate)}</strong></div>
+            <div className="vr-row vr-row-total">
+              <span>Đã thanh toán:</span>
+              <strong>{Number(paidAmount || 0).toLocaleString('vi-VN')} đ</strong>
             </div>
-
-            <h2 style={{ color: '#fff', fontSize: '1.6rem', fontWeight: 700, marginBottom: 8 }}>
-              Vé Đã Xác Nhận!
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: 26 }}>
-              Vé và mã QR được gửi tới email tài khoản. Giữ email để dùng lại nếu quên lưu ảnh.
-            </p>
-
-            {/* Receipt Box */}
-            <div style={{
-              background: 'rgba(15, 15, 20, 0.75)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: 14,
-              padding: '20px 22px',
-              textAlign: 'left',
-              marginBottom: 28,
-              fontSize: '0.88rem'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 10, borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Mã đơn đặt vé:</span>
-                <strong style={{ color: 'var(--primary-hover)', fontFamily: 'monospace', fontSize: '0.92rem' }} title={cleanBookingId || vnp_TxnRef}>
-                  {cleanBookingId ? (cleanBookingId.length > 18 ? cleanBookingId.substring(0, 18) + '...' : cleanBookingId) : 'N/A'}
-                </strong>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Mã giao dịch VNPAY:</span>
-                <strong style={{ color: '#fff' }}>{vnp_TransactionNo || 'VNPAY-ONLINE'}</strong>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Ngân hàng / Cổng:</span>
-                <strong style={{ color: '#fff' }}>{vnp_BankCode || 'NCB VNPAY'}</strong>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Thời gian thanh toán:</span>
-                <strong style={{ color: '#fff' }}>{formatPayDate(vnp_PayDate)}</strong>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 12 }}>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Tổng tiền đã thanh toán:</span>
-                <strong style={{ color: '#10b981', fontSize: '1.15rem' }}>
-                  {actualAmount.toLocaleString('vi-VN')} đ
-                </strong>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            {qrDataUrl && <div style={{ marginBottom: 20 }}><img src={qrDataUrl} width="180" height="180" alt="Mã QR vé đã xác nhận" /></div>}
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-              {qrDataUrl && <a className="btn-primary" href={qrDataUrl} download={`CGV-${cleanBookingId}.png`} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 24px', fontSize: '0.9rem' }}><Ticket size={18} />Tải ảnh QR</a>}
-
-              <button
-                className="btn-secondary"
-                onClick={() => navigate('/')}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 20px', fontSize: '0.9rem' }}
-              >
-                <Home size={18} />
-                Về trang chủ
-              </button>
+            <div className="vr-paid-note">
+              {receiptBooking?.discountAmount > 0 ? '(Đã trừ giảm giá) ' : ''}qua <span className="vr-badge">VNPay</span>
+              {vnp_BankCode && <span className="vr-badge is-muted">{vnp_BankCode}</span>}
             </div>
           </div>
-        ) : (
-          <div>
-            {/* Failed Icon */}
-            <div style={{
-              width: 80,
-              height: 80,
-              borderRadius: '50%',
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '2px solid #ef4444',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 20px',
-              color: '#ef4444'
-            }}>
-              <XCircle size={46} />
-            </div>
-
-            <h2 style={{ color: '#fff', fontSize: '1.6rem', fontWeight: 700, marginBottom: 8 }}>
-              Thanh Toán Thất Bại!
-            </h2>
-            <p style={{ color: '#fca5a5', fontSize: '0.92rem', marginBottom: 20 }}>
-              {errorMsg}
-            </p>
-
-            <div style={{
-              background: 'rgba(15, 15, 20, 0.75)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              borderRadius: 14,
-              padding: '16px 20px',
-              textAlign: 'left',
-              marginBottom: 28,
-              fontSize: '0.85rem'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Mã lỗi VNPAY:</span>
-                <strong style={{ color: '#ef4444' }}>{vnp_ResponseCode || 'ERR_UNKNOWN'}</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Mã đơn đặt vé:</span>
-                <span style={{ color: '#fff', fontFamily: 'monospace' }}>
-                  {cleanBookingId || vnp_TxnRef || 'N/A'}
-                </span>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-              <button
-                className="btn-primary"
-                onClick={() => navigate('/movies')}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 24px', fontSize: '0.9rem' }}
-              >
-                <ArrowRight size={18} />
-                {vnp_ResponseCode === '00' ? 'Xem phim khác' : 'Đặt vé lại'}
-              </button>
-
-              <button
-                className="btn-secondary"
-                onClick={() => navigate('/')}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 20px', fontSize: '0.9rem' }}
-              >
-                <Home size={18} />
-                Về trang chủ
-              </button>
-            </div>
+          <p className="vr-hint">Vé và mã QR cũng được gửi tới email tài khoản của bạn.</p>
+          <div className="vr-actions">
+            <button type="button" className="vr-btn vr-btn-red" onClick={() => setShowTicket(true)}>
+              <Ticket size={17} /> Xem vé điện tử
+            </button>
+            <button type="button" className="vr-btn" onClick={() => navigate('/')}>Về trang chủ</button>
           </div>
-        )}
-      </div>
+        </section>
+      ) : (
+        <section className="vr-card is-failed">
+          <div className="vr-icon is-failed"><X size={46} strokeWidth={2.4} /></div>
+          <h1 className="vr-title is-failed">Thanh toán thất bại!</h1>
+          <p className="vr-desc">{errorMsg || 'Giao dịch không thành công hoặc đã bị hủy từ ứng dụng thanh toán.'}</p>
+          {paidOk ? (
+            <div className="vr-warn">
+              <AlertTriangle size={18} />
+              <span>VNPay báo đã trừ tiền nhưng vé chưa được cấp. Giữ mã đặt vé <strong>{ticketCode}</strong> và liên hệ hỗ trợ để đối soát, không đặt lại ngay.</span>
+            </div>
+          ) : (
+            <div className="vr-warn">
+              <AlertTriangle size={18} />
+              <span>
+                {seatText ? `Ghế của bạn (${seatText}) sẽ được nhả` : 'Ghế giữ cho đơn này sẽ được nhả'}, bạn có thể đặt lại bất kỳ lúc nào.
+              </span>
+            </div>
+          )}
+          <div className="vr-receipt is-compact">
+            <div className="vr-row"><span>Mã lỗi VNPay:</span><strong className="vr-err">{vnp_ResponseCode || '—'}</strong></div>
+            <div className="vr-row"><span>Mã đặt vé:</span><strong className="vr-mono">{ticketCode}</strong></div>
+          </div>
+          <div className="vr-actions">
+            <button type="button" className="vr-btn vr-btn-red" onClick={() => navigate('/movies')}>
+              {paidOk ? 'Xem phim khác' : 'Thử lại ngay'}
+            </button>
+            <button type="button" className="vr-btn" onClick={() => navigate('/')}>Về trang chủ</button>
+          </div>
+        </section>
+      )}
+      {showTicket && bookingDetails && (
+        <TicketDetailModal booking={bookingDetails} onClose={() => setShowTicket(false)} />
+      )}
     </div>
   );
 }

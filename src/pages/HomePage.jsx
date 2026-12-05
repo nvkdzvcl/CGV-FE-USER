@@ -1,29 +1,24 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import {
-  Flame,
-  Play,
-  Ticket,
-  ChevronRight,
-  ChevronLeft,
-  Sparkles,
-  Clock,
-  Info,
-  Trophy,
-  Gift,
-  ArrowRight
-} from "lucide-react";
+import { ChevronRight, ChevronLeft, Clock, Gift, ArrowRight } from "lucide-react";
 import TrailerModal from "../components/TrailerModal";
 import QuickBooking from "../components/QuickBooking";
 import MovieCard from "../components/MovieCard";
 import { MOVIES, CINEMAS } from "../data/mockData";
 import { ApiService } from "../services/api";
+import "../styles/home-v2.css";
+
+const formatVnDate = (value) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
 
 export default function HomePage({ onOpenBooking }) {
   const [allMovies, setAllMovies] = useState(import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true' ? MOVIES : []);
   const [moviesError, setMoviesError] = useState(false);
   const [heroIdx, setHeroIdx] = useState(0);
   const [heroTrailerOpen, setHeroTrailerOpen] = useState(false);
+  const [spotTrailer, setSpotTrailer] = useState(null);
 
   const loadMovies = () => {
     ApiService.getMovies()
@@ -97,254 +92,197 @@ export default function HomePage({ onOpenBooking }) {
     });
   };
 
+  const heroGenres = Array.isArray(currentHero.genre) ? currentHero.genre.join(', ') : (currentHero.genre || '');
+  const heroDuration = currentHero.durationMinutes || currentHero.duration;
+  const [spotlight, ...sideFeatured] = topMovies;
+
+  const bookOrDetail = (m) => (m.showingStatus === 'COMING_SOON' ? null : () => onOpenBooking({ movie: m }));
+
   return (
-    <div className="home-page">
-      {/* Hero Carousel Banner */}
-      {moviesError && <p role="alert">Không tải được phim từ máy chủ. <button type="button" onClick={loadMovies}>Thử lại</button></p>}
-      {allMovies.length > 0 && <section className="hero-section">
-        <img
-          src={currentHero.backdropUrl || currentHero.posterUrl}
-          alt={currentHero.title}
-          className="hero-backdrop"
-        />
-        <div className="hero-overlay" />
+    <div className="home-page hp">
+      {moviesError && (
+        <p role="alert" className="hp-error">
+          Không tải được phim từ máy chủ. <button type="button" onClick={loadMovies}>Thử lại</button>
+        </p>
+      )}
 
-        <div className="hero-content">
-          <div className="hero-badge" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {currentHero.showingStatus === "COMING_SOON" ? (
-              <span className="movie-status-pill status-coming-soon">Phim sắp chiếu</span>
-            ) : currentHero.showingStatus === "NOW_SHOWING" ? (
-              <span className="movie-status-pill status-now-showing">
-                <span className="status-live-dot" />
-                Phim đang chiếu
-              </span>
-            ) : null}
-            {currentHero.ageRating && (
-              <span
-                className={`movie-age-badge age-${currentHero.ageRating.toLowerCase()}`}
-                style={{ height: 26, minWidth: 36 }}
-              >
-                {currentHero.ageRating}
-              </span>
-            )}
-          </div>
+      {allMovies.length > 0 && (
+        <section className="hp-hero" aria-roledescription="carousel" aria-label="Phim nổi bật">
+          <img
+            key={currentHero.id}
+            src={currentHero.backdropUrl || currentHero.posterUrl}
+            alt=""
+            className="hp-hero-img"
+          />
+          <div className="hp-hero-shade" />
 
-          <h1 className="hero-title">{currentHero.title}</h1>
-          <div className="hero-subtitle">{currentHero.originalTitle}</div>
-          <p className="hero-synopsis">{currentHero.synopsis}</p>
-
-          <div className="hero-meta">
-            <span className="badge-outline">Khởi chiếu: {currentHero.releaseDate}</span>
-            <span className="badge-outline">{currentHero.durationMinutes || currentHero.duration || 120} phút</span>
-            {currentHero.genre?.map((g, i) => (
-              <span key={i} className="badge-outline">
-                {g}
-              </span>
-            ))}
-          </div>
-
-          <div className="hero-actions">
-            {currentHero.showingStatus === "COMING_SOON" ? (
-              // Phim sắp chiếu chưa có suất để đặt: không mở hộp đặt vé rỗng
-              <button className="btn-primary btn-hero-book" type="button" disabled style={{ opacity: 0.75, cursor: "default" }}>
-                <Clock size={16} />
-                Sắp khởi chiếu
-              </button>
-            ) : (
-              <button className="btn-primary btn-hero-book" onClick={handleHeroBook}>
-                <Ticket size={16} />
-                Đặt vé ngay
-              </button>
-            )}
-            <Link to={`/movies/${currentHero.id}`} className="btn-secondary btn-hero-detail" style={{ textDecoration: "none" }}>
-              <Info size={16} />
-              Chi tiết phim
-            </Link>
-            {currentHero.trailerYoutubeUrl && (
-              <button
-                type="button"
-                className="btn-secondary btn-hero-trailer"
-                onClick={() => setHeroTrailerOpen(true)}
-              >
-                <Play size={16} fill="#fff" />
-                Xem trailer
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Carousel Prev / Next Arrow controls */}
-        <button className="hero-nav-arrow prev" onClick={handlePrevSlide} title="Phim trước">
-          <ChevronLeft size={22} />
-        </button>
-        <button className="hero-nav-arrow next" onClick={handleNextSlide} title="Phim kế tiếp">
-          <ChevronRight size={22} />
-        </button>
-
-        {/* Carousel Dots indicator */}
-        <div className="hero-dots">
-          {heroMovies.map((_, i) => (
-            <div
-              key={i}
-              className={`hero-dot ${i === heroIdx ? "active" : ""}`}
-              onClick={() => setHeroIdx(i)}
-            />
-          ))}
-        </div>
-      </section>}
-
-      {/* Quick Booking Bar */}
-      <QuickBooking onSelectBooking={onOpenBooking} />
-
-      {/* Section 1: Phim đang chiếu (Full Width) */}
-      <section style={{ marginBottom: 54 }}>
-        <div className="section-header">
-          <div className="section-title">
-            <Flame className="section-title-icon" size={24} />
-            <span>Phim đang chiếu</span>
-          </div>
-          <Link to="/movies?status=now" className="section-view-all">
-            Xem tất cả <ChevronRight size={16} />
-          </Link>
-        </div>
-
-        <div className="movie-grid">
-          {nowShowing.map((movie) => (
-            <MovieCard
-              key={movie.id}
-              movie={movie}
-              onBookTicket={(m) => onOpenBooking({ movie: m })}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* Section 2: Phim nổi bật (Full Width Showcase) */}
-      <section className="leaderboard-section">
-        <div className="leaderboard-header">
-          <div className="section-title">
-            <Sparkles className="section-title-icon" size={24} color="#f59e0b" />
-            <span>Phim nổi bật</span>
-          </div>
-          <span className="leaderboard-subtitle">Được tuyển chọn & xem nhiều nhất</span>
-        </div>
-
-        <div className="leaderboard-grid">
-          {topMovies.map((m, idx) => (
-            <div key={m.id} className="leaderboard-card">
-              <span className={`leaderboard-rank-badge rank-${idx + 1}-badge`}>
-                {idx + 1}
-              </span>
-
-              <div className="leaderboard-poster-wrap">
-                <Link to={`/movies/${m.id}`}>
-                  <img src={m.posterUrl} alt={m.title} className="leaderboard-poster" loading="lazy" />
-                </Link>
-                {m.ageRating && (
-                  <span
-                    className={`movie-age-badge age-${m.ageRating.toLowerCase()}`}
-                    style={{ position: "absolute", top: 10, right: 10, zIndex: 3 }}
-                  >
-                    {m.ageRating}
-                  </span>
+          <div className="hp-hero-inner">
+            <div className="hp-hero-content">
+              <Link to={`/movies/${currentHero.id}`} className="hp-hero-title">{currentHero.title}</Link>
+              <div className="hp-hero-meta">
+                {currentHero.ageRating && <span className="hp-age">{currentHero.ageRating}</span>}
+                {heroDuration && <span>{heroDuration} phút</span>}
+                {currentHero.showingStatus === 'COMING_SOON' && currentHero.releaseDate && (
+                  <span>Khởi chiếu {formatVnDate(currentHero.releaseDate)}</span>
                 )}
               </div>
+              {heroGenres && <div className="hp-hero-genres">{heroGenres}</div>}
+              {currentHero.synopsis && <p className="hp-hero-synopsis">{currentHero.synopsis}</p>}
 
-              <div className="leaderboard-body">
-                <Link to={`/movies/${m.id}`} style={{ textDecoration: "none" }}>
-                  <h4 className="leaderboard-title">{m.title}</h4>
-                </Link>
-
-                <div className="leaderboard-meta">
-                  <Clock size={12} />
-                  <span>{m.durationMinutes || m.duration || 120} phút</span>
-                  {m.language && (
-                    <>
-                      <span>•</span>
-                      <span>{m.language}</span>
-                    </>
-                  )}
-                </div>
-
-                {m.supportedModes && (
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '4px 0 8px 0' }}>
-                    {m.supportedModes.includes('DUBBED') && (
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: 4, background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-                        Lồng tiếng
-                      </span>
-                    )}
-                    {m.supportedModes.includes('SUBTITLED') && (
-                      <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: 4, background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', border: '1px solid rgba(59, 130, 246, 0.3)' }}>
-                        Phụ đề
-                      </span>
-                    )}
-                  </div>
+              <div className="hp-hero-actions">
+                {currentHero.showingStatus === 'COMING_SOON' ? (
+                  // Phim sắp chiếu chưa có suất để đặt: không mở hộp đặt vé rỗng
+                  <button className="hp-btn hp-btn-red" type="button" disabled>
+                    <Clock size={16} /> Sắp khởi chiếu
+                  </button>
+                ) : (
+                  <button className="hp-btn hp-btn-red" type="button" onClick={handleHeroBook}>
+                    Đặt vé ngay
+                  </button>
                 )}
-
-                <button
-                  type="button"
-                  className="btn-book-ticket"
-                  style={{ padding: "8px 12px", fontSize: "0.82rem", marginTop: "auto" }}
-                  onClick={() => onOpenBooking({ movie: m })}
-                >
-                  Đặt vé
-                </button>
+                {currentHero.trailerYoutubeUrl ? (
+                  <button type="button" className="hp-btn hp-btn-ghost" onClick={() => setHeroTrailerOpen(true)}>
+                    Xem trailer
+                  </button>
+                ) : (
+                  <Link to={`/movies/${currentHero.id}`} className="hp-btn hp-btn-ghost">Chi tiết phim</Link>
+                )}
               </div>
             </div>
+          </div>
+
+          {heroMovies.length > 1 && (
+            <>
+              <button type="button" className="hp-hero-arrow prev" onClick={handlePrevSlide} aria-label="Phim trước">
+                <ChevronLeft size={22} />
+              </button>
+              <button type="button" className="hp-hero-arrow next" onClick={handleNextSlide} aria-label="Phim kế tiếp">
+                <ChevronRight size={22} />
+              </button>
+              <div className="hp-hero-dots">
+                {heroMovies.map((m, i) => (
+                  <button
+                    type="button"
+                    key={m.id || i}
+                    className={`hp-dot ${i === heroIdx ? 'active' : ''}`}
+                    onClick={() => setHeroIdx(i)}
+                    aria-label={`Xem phim ${i + 1}`}
+                    aria-current={i === heroIdx}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      <section className="hp-section hp-quick">
+        <h2 className="hp-heading">Đặt vé nhanh</h2>
+        <QuickBooking onSelectBooking={onOpenBooking} />
+      </section>
+
+      <section className="hp-section">
+        <div className="hp-section-head">
+          <h2 className="hp-heading">Phim Đang Chiếu</h2>
+          <Link to="/movies?status=now" className="hp-more">Xem tất cả <ChevronRight size={16} /></Link>
+        </div>
+        <div className="movie-grid hp-grid">
+          {nowShowing.map((movie) => (
+            <MovieCard key={movie.id} movie={movie} onBookTicket={(m) => onOpenBooking({ movie: m })} />
           ))}
         </div>
       </section>
 
-      {/* Section 3: Phim sắp chiếu (Full Width - Không còn bị ép hẹp) */}
-      <section style={{ marginBottom: 54 }}>
-        <div className="section-header">
-          <div className="section-title">
-            <Sparkles className="section-title-icon" size={24} />
-            <span>Phim sắp chiếu</span>
+      {spotlight && (
+        <section className="hp-section">
+          <div className="hp-section-head">
+            <h2 className="hp-heading">Phim Nổi Bật</h2>
           </div>
-          <Link to="/movies?status=soon" className="section-view-all">
-            Xem tất cả <ChevronRight size={16} />
-          </Link>
-        </div>
+          <div className="hp-featured">
+            <article className="hp-spot">
+              <Link to={`/movies/${spotlight.id}`} className="hp-spot-media">
+                <img src={spotlight.backdropUrl || spotlight.posterUrl} alt="" loading="lazy" />
+                <span className="hp-spot-tag">Nổi bật</span>
+              </Link>
+              <div className="hp-spot-body">
+                <Link to={`/movies/${spotlight.id}`} className="hp-spot-title">{spotlight.title}</Link>
+                {spotlight.synopsis && <p className="hp-spot-text">{spotlight.synopsis}</p>}
+                <span className="hp-spot-label">
+                  {spotlight.showingStatus === 'COMING_SOON' ? 'Phim sắp chiếu nổi bật' : 'Phim đang chiếu nổi bật'}
+                </span>
+                <div className="hp-spot-actions">
+                  {spotlight.trailerYoutubeUrl ? (
+                    <button type="button" className="hp-btn hp-btn-ghost" onClick={() => setSpotTrailer(spotlight)}>Xem trailer</button>
+                  ) : (
+                    <Link to={`/movies/${spotlight.id}`} className="hp-btn hp-btn-ghost">Chi tiết phim</Link>
+                  )}
+                  {bookOrDetail(spotlight) ? (
+                    <button type="button" className="hp-btn hp-btn-red" onClick={bookOrDetail(spotlight)}>Đặt vé ngay</button>
+                  ) : (
+                    <Link to={`/movies/${spotlight.id}`} className="hp-btn hp-btn-red">Xem lịch khởi chiếu</Link>
+                  )}
+                </div>
+              </div>
+            </article>
 
-        <div className="movie-grid">
-          {comingSoon.map((movie) => (
-            <MovieCard
-              key={movie.id}
-              movie={movie}
-              onBookTicket={(m) => onOpenBooking({ movie: m })}
-            />
-          ))}
-        </div>
-      </section>
+            <div className="hp-side">
+              {sideFeatured.slice(0, 3).map((m) => (
+                <article key={m.id} className="hp-side-item">
+                  <Link to={`/movies/${m.id}`} className="hp-side-thumb">
+                    <img src={m.backdropUrl || m.posterUrl} alt="" loading="lazy" />
+                  </Link>
+                  <div className="hp-side-body">
+                    <Link to={`/movies/${m.id}`} className="hp-side-title">{m.title}</Link>
+                    {m.synopsis && <p className="hp-side-text">{m.synopsis}</p>}
+                    {bookOrDetail(m) ? (
+                      <button type="button" className="hp-btn-sm" onClick={bookOrDetail(m)}>Đặt vé nhanh</button>
+                    ) : (
+                      <Link to={`/movies/${m.id}`} className="hp-btn-sm">Xem chi tiết</Link>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
-      {/* Section 4: Banner Ưu đãi & Khuyến mãi (Full Width) */}
-      <section className="promo-showcase-card">
-        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <div className="promo-icon-circle">
-            <Gift size={32} />
+      {comingSoon.length > 0 && (
+        <section className="hp-section">
+          <div className="hp-section-head">
+            <h2 className="hp-heading">Phim Sắp Chiếu</h2>
+            <Link to="/movies?status=soon" className="hp-more">Xem tất cả <ChevronRight size={16} /></Link>
           </div>
-          <div>
-            <h3 style={{ fontSize: "1.35rem", fontWeight: 800, color: "#fff", marginBottom: 6 }}>
-              Ưu đãi thành viên CGV Cinema — Giảm tới 50%
-            </h3>
-            <p style={{ color: "#94a3b8", fontSize: "0.92rem", margin: 0 }}>
-              Nhận voucher bắp nước miễn phí và tích lũy điểm thưởng không giới hạn cho mọi giao dịch đặt vé trực tuyến.
-            </p>
+          <div className="movie-grid hp-grid">
+            {comingSoon.map((movie) => (
+              <MovieCard key={movie.id} movie={movie} onBookTicket={(m) => onOpenBooking({ movie: m })} />
+            ))}
           </div>
+        </section>
+      )}
+
+      <section className="hp-promo">
+        <div className="hp-promo-icon"><Gift size={30} /></div>
+        <div className="hp-promo-text">
+          <h3>Ưu đãi thành viên CGV Cinema</h3>
+          <p>Mã giảm giá theo hạng thành viên, áp dụng ngay khi đặt vé trực tuyến.</p>
         </div>
-        <Link to="/promotions" className="btn-primary" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
-          Xem ưu đãi ngay
-          <ArrowRight size={16} />
+        <Link to="/promotions" className="hp-btn hp-btn-red">
+          Nhận ưu đãi ngay <ArrowRight size={16} />
         </Link>
       </section>
 
-      {/* Trailer Modal for Hero Banner */}
       <TrailerModal
         isOpen={heroTrailerOpen}
         onClose={() => setHeroTrailerOpen(false)}
         trailerUrl={currentHero.trailerYoutubeUrl}
         title={currentHero.title}
+      />
+      <TrailerModal
+        isOpen={!!spotTrailer}
+        onClose={() => setSpotTrailer(null)}
+        trailerUrl={spotTrailer?.trailerYoutubeUrl}
+        title={spotTrailer?.title}
       />
     </div>
   );
