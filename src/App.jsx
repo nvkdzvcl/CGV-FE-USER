@@ -46,11 +46,19 @@ function AppContent() {
       toast.info(`🏢 Cụm rạp ${payload?.name ? `"${payload.name}"` : ''} vừa cập nhật trạng thái [${statusText}].`);
     };
 
+    // Làm mới token thất bại: báo cho khách biết thay vì lặng lẽ đăng xuất
+    const handleSessionExpired = (e) => {
+      if (e.detail?.hadSession === false) return; // khách chưa đăng nhập gọi API cần quyền
+      toast.warning('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 6000);
+    };
+
     window.addEventListener('cgv_realtime_movie_updated', handleMovieUpdated);
     window.addEventListener('cgv_realtime_cinema_updated', handleCinemaUpdated);
+    window.addEventListener('cgv_session_expired', handleSessionExpired);
     return () => {
       window.removeEventListener('cgv_realtime_movie_updated', handleMovieUpdated);
       window.removeEventListener('cgv_realtime_cinema_updated', handleCinemaUpdated);
+      window.removeEventListener('cgv_session_expired', handleSessionExpired);
     };
   }, []);
 
@@ -124,7 +132,7 @@ function AppContent() {
           {/* VNPAY payment return route */}
           <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
           {/* User profile route */}
-          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile" element={<ProfilePage onOpenAuth={handleOpenAuth} />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

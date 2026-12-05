@@ -138,7 +138,7 @@ async function request(path, options = {}, fallbackData = null) {
       } else {
         // Không có refresh token, xóa session lỗi thời và nếu là public endpoint thì retry không có auth header
         clearSession();
-        window.dispatchEvent(new CustomEvent('cgv_session_expired'));
+        window.dispatchEvent(new CustomEvent('cgv_session_expired', { detail: { hadSession: Boolean(tokens?.accessToken) } }));
         if (path.includes('/catalogs/') || path.includes('/marketings/')) {
           res = await doFetch(path, options, null);
         }

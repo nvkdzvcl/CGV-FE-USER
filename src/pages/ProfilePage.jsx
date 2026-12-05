@@ -88,8 +88,8 @@ function getInitialProfile(currentUser) {
 // Màu thẻ theo hạng của backend (MEMBER/SILVER/GOLD/PLATINUM)
 const TIER_CLASS = { SILVER: 'tier-silver', GOLD: 'tier-vip', PLATINUM: 'tier-vvip' };
 
-export default function ProfilePage() {
-  const { currentUser, tokens, updateUser } = useAuth();
+export default function ProfilePage({ onOpenAuth }) {
+  const { currentUser, tokens, updateUser, isAuthenticated } = useAuth();
   const [tiers, setTiers] = useState([]);
 
   useEffect(() => {
@@ -379,6 +379,25 @@ export default function ProfilePage() {
     ? Math.min(Math.round((spendYTD / nextTierTarget) * 100), 100)
     : 100;
   const tierClass = TIER_CLASS[currentTier] || '';
+
+  // Chưa đăng nhập hoặc phiên đã hết hạn (AuthContext xóa currentUser/tokens): không dựng hồ sơ rỗng
+  if (!isAuthenticated) {
+    return (
+      <div className="profile-container">
+        <div className="profile-login-required">
+          <Lock size={36} />
+          <h2>Vui lòng đăng nhập</h2>
+          <p>
+            Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Đăng nhập lại để xem hồ sơ,
+            vé đã mua và ưu đãi thành viên.
+          </p>
+          <button type="button" className="btn-primary" onClick={() => onOpenAuth?.('login')}>
+            Đăng nhập
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="profile-container">
