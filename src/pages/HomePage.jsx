@@ -144,10 +144,18 @@ export default function HomePage({ onOpenBooking }) {
           </div>
 
           <div className="hero-actions">
-            <button className="btn-primary btn-hero-book" onClick={handleHeroBook}>
-              <Ticket size={16} />
-              Đặt vé ngay
-            </button>
+            {currentHero.showingStatus === "COMING_SOON" ? (
+              // Phim sắp chiếu chưa có suất để đặt: không mở hộp đặt vé rỗng
+              <button className="btn-primary btn-hero-book" type="button" disabled style={{ opacity: 0.75, cursor: "default" }}>
+                <Clock size={16} />
+                Sắp khởi chiếu
+              </button>
+            ) : (
+              <button className="btn-primary btn-hero-book" onClick={handleHeroBook}>
+                <Ticket size={16} />
+                Đặt vé ngay
+              </button>
+            )}
             <Link to={`/movies/${currentHero.id}`} className="btn-secondary btn-hero-detail" style={{ textDecoration: "none" }}>
               <Info size={16} />
               Chi tiết phim

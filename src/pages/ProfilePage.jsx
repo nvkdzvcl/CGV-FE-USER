@@ -28,6 +28,7 @@ import {
   Ticket,
   CreditCard,
   ScanLine,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { ApiService } from '../services/api';
@@ -140,6 +141,10 @@ export default function ProfilePage() {
   const [selectedTicketModal, setSelectedTicketModal] = useState(null);
   const [bookingFilterStatus, setBookingFilterStatus] = useState('CONFIRMED');
   const [paymentAttempts, setPaymentAttempts] = useState({});
+  // Hộp thoại gửi yêu cầu hủy vé (thay cho window.prompt)
+  const [refundTarget, setRefundTarget] = useState(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [refundSubmitting, setRefundSubmitting] = useState(false);
 
   const checkPaymentAttempt = async (bookingId) => {
     try {
@@ -239,22 +244,32 @@ export default function ProfilePage() {
   };
 
   // Gửi yêu cầu hủy vé đã thanh toán (rạp sẽ duyệt và hoàn tiền qua VNPay, hoặc từ chối)
-  const handleRequestRefund = async (booking) => {
-    const reason = window.prompt(
-      'Lý do bạn muốn hủy vé này? Rạp sẽ xem xét và hoàn tiền qua VNPay nếu yêu cầu được duyệt.',
-      ''
-    );
-    if (reason === null) return;
-    if (!reason.trim()) {
+  const handleRequestRefund = (booking) => {
+    setRefundTarget(booking);
+    setRefundReason('');
+  };
+
+  const closeRefundDialog = () => {
+    if (!refundSubmitting) setRefundTarget(null);
+  };
+
+  const submitRefundRequest = async (e) => {
+    e.preventDefault();
+    if (!refundTarget) return;
+    if (!refundReason.trim()) {
       toast.warning('Vui lòng nhập lý do hủy vé.');
       return;
     }
+    setRefundSubmitting(true);
     try {
-      await ApiService.requestRefund(booking.bookingId, reason.trim());
+      await ApiService.requestRefund(refundTarget.bookingId, refundReason.trim());
       toast.success('Đã gửi yêu cầu hủy vé. Rạp sẽ xử lý trong thời gian sớm nhất.');
+      setRefundTarget(null);
       fetchBookings();
     } catch (err) {
       toast.error(err.message || 'Không gửi được yêu cầu hủy vé.');
+    } finally {
+      setRefundSubmitting(false);
     }
   };
 
@@ -903,7 +918,7 @@ export default function ProfilePage() {
                                 onClick={() => handleRequestRefund(b)}
                                 style={{ padding: '7px 14px', fontSize: '0.82rem', color: '#f87171' }}
                               >
-                                Yêu cầu hủy vé
+                                {b.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu hủy' : 'Yêu cầu hủy vé'}
                               </button>
                             )}
                             {b.status === 'REFUNDED' && (
@@ -1092,6 +1107,63 @@ export default function ProfilePage() {
           )}
         </main>
       </div>
+
+      {/* Hộp thoại gửi yêu cầu hủy vé */}
+      {refundTarget && (
+        <div className="modal-backdrop" onClick={closeRefundDialog}>
+          <div
+            className="auth-modal-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="refund-dialog-title"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 460 }}
+          >
+            <button type="button" onClick={closeRefundDialog} className="modal-close-btn" aria-label="Đóng">
+              <X size={20} />
+            </button>
+            <h3 id="refund-dialog-title" style={{ margin: '0 0 6px', color: '#fff', fontSize: '1.15rem' }}>
+              {refundTarget.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu hủy vé' : 'Yêu cầu hủy vé'}
+            </h3>
+            <p style={{ margin: '0 0 14px', color: 'var(--text-muted)', fontSize: '0.86rem', lineHeight: 1.5 }}>
+              {refundTarget.movieTitle ? <strong style={{ color: '#fff' }}>{refundTarget.movieTitle}</strong> : 'Vé'}
+              {refundTarget.seatLabels?.length ? ` • Ghế ${refundTarget.seatLabels.join(', ')}` : ''}
+              <br />
+              Rạp sẽ xem xét và hoàn tiền qua VNPay nếu yêu cầu được duyệt.
+            </p>
+            {refundTarget.refundRequestStatus === 'REJECTED' && refundTarget.refundRequestNote && (
+              <p role="note" style={{ margin: '0 0 14px', color: '#f87171', fontSize: '0.84rem' }}>
+                Lần trước bị từ chối: {refundTarget.refundRequestNote}
+              </p>
+            )}
+            <form onSubmit={submitRefundRequest}>
+              <label className="auth-label" htmlFor="refund-reason">Lý do hủy vé</label>
+              <textarea
+                id="refund-reason"
+                className="auth-input"
+                rows={4}
+                maxLength={500}
+                placeholder="Ví dụ: Tôi có việc đột xuất, không thể đến xem phim"
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+                disabled={refundSubmitting}
+                autoFocus
+                style={{ resize: 'vertical', fontFamily: 'inherit' }}
+              />
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
+                <button type="button" className="btn-secondary" onClick={closeRefundDialog} disabled={refundSubmitting}
+                  style={{ padding: '8px 16px', fontSize: '0.86rem' }}>
+                  Đóng
+                </button>
+                <button type="submit" className="btn-primary" disabled={refundSubmitting || !refundReason.trim()}
+                  style={{ padding: '8px 18px', fontSize: '0.86rem' }}>
+                  {refundSubmitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Ticket Detail Modal with Barcode & Print Receipt */}
       {selectedTicketModal && (
