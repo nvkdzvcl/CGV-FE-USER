@@ -12,7 +12,10 @@ import {
   X, Mail, Lock, User, Eye, EyeOff, ChevronLeft, Phone, Check,
   Ticket, CreditCard, Crown, QrCode, Clock, RotateCw, AlertTriangle, ArrowRight,
 } from 'lucide-react';
-import { login, registerInit, registerVerify, buildSocialLoginUrl } from '../services/authService';
+import {
+  login, registerInit, registerVerify, buildSocialLoginUrl,
+  forgotPasswordInit, forgotPasswordVerify, forgotPasswordReset,
+} from '../services/authService';
 import { getMyProfile } from '../services/userService';
 import { useAuth } from '../hooks/useAuth';
 import OtpInput from './OtpInput';
@@ -259,9 +262,9 @@ function OtpStep({ email, password, fullName, phone, onBack, onSuccess }) {
 }
 
 // ─────────── Login Form ───────────
-function LoginForm({ onClose, onForgotPassword }) {
+function LoginForm({ onClose, onForgotPassword, initialEmail = '' }) {
   const { loginWithTokens } = useAuth();
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -436,10 +439,13 @@ function ForgotPasswordForm({ initialEmail = '', onBackToLogin }) {
   const [step, setStep] = useState('EMAIL'); // 'EMAIL' | 'OTP' | 'RESET'
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
+  const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(30);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [expiry, setExpiry] = useState(OTP_EXPIRY_SECONDS);
 
   useEffect(() => {
     if (step === 'OTP' && resendCooldown > 0) {
@@ -448,36 +454,77 @@ function ForgotPasswordForm({ initialEmail = '', onBackToLogin }) {
     }
   }, [step, resendCooldown]);
 
-  const handleSendOtp = (e) => {
+  useEffect(() => {
+    if (step === 'OTP' && expiry > 0) {
+      const t = setTimeout(() => setExpiry((c) => c - 1), 1000);
+      return () => clearTimeout(t);
+    }
+  }, [step, expiry]);
+
+  const expired = expiry <= 0;
+
+  async function requestOtp() {
+    const res = await forgotPasswordInit(email.trim());
+    setOtp('');
+    setResendCooldown(RESEND_COOLDOWN_SECONDS);
+    setExpiry(OTP_EXPIRY_SECONDS);
+    toast.info(res.message || 'Nếu email đã đăng ký, mã OTP sẽ được gửi tới hộp thư.');
+  }
+
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     if (!email.trim()) {
       toast.warning('Vui lòng nhập địa chỉ email.');
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setResendCooldown(30);
+    try {
+      await requestOtp();
       setStep('OTP');
-      toast.success(`Mã OTP đặt lại mật khẩu đã được gửi tới ${email.trim()}!`);
-    }, 500);
+    } catch (err) {
+      toast.error(err.message || 'Không gửi được mã OTP. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleResend = async () => {
+    if (resendCooldown > 0 || resending) return;
+    setResending(true);
+    try {
+      await requestOtp();
+    } catch (err) {
+      toast.error(err.message || 'Không gửi lại được mã OTP. Vui lòng thử lại sau.');
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    if (expired) {
+      toast.warning('Mã OTP đã hết hạn. Vui lòng gửi lại mã mới.');
+      return;
+    }
     if (!otp || otp.length < 6) {
       toast.warning('Vui lòng nhập đầy đủ 6 chữ số OTP.');
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const data = await forgotPasswordVerify({ email: email.trim(), otp });
+      setResetToken(data?.resetToken || '');
       setStep('RESET');
       toast.success('Mã OTP hợp lệ! Vui lòng nhập mật khẩu mới.');
-    }, 400);
+    } catch (err) {
+      setOtp('');
+      toast.error(err.message || 'Mã OTP không chính xác.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleResetPassword = (e) => {
+  const handleResetPassword = async (e) => {
     e.preventDefault();
     if (!newPassword || newPassword.length < 6) {
       toast.warning('Mật khẩu mới phải có ít nhất 6 ký tự.');
@@ -488,11 +535,15 @@ function ForgotPasswordForm({ initialEmail = '', onBackToLogin }) {
       return;
     }
     setLoading(true);
-    setTimeout(() => {
+    try {
+      const res = await forgotPasswordReset({ email: email.trim(), resetToken, newPassword });
+      toast.success(res.message || 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
+      onBackToLogin(email.trim());
+    } catch (err) {
+      toast.error(err.message || 'Không đặt lại được mật khẩu. Vui lòng thử lại.');
+    } finally {
       setLoading(false);
-      toast.success('Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới. 🎉');
-      onBackToLogin(email);
-    }, 500);
+    }
   };
 
   const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
@@ -525,28 +576,27 @@ function ForgotPasswordForm({ initialEmail = '', onBackToLogin }) {
 
       {step === 'OTP' && (
         <form className="au-form" onSubmit={handleVerifyOtp} noValidate>
-          <p className="au-desc au-center">
-            Nhập mã 6 chữ số đã gửi tới<br /><strong>{email}</strong>
-          </p>
-          <div className="au-otp">
-            <OtpInput value={otp} onChange={setOtp} disabled={loading} />
+          <div className="au-otp-head">
+            <p className="au-desc">
+              Nếu <strong>{email}</strong> đã đăng ký tài khoản,<br />mã 6 chữ số đã được gửi tới hộp thư.
+            </p>
+            <span className={`au-expiry ${expired ? 'is-expired' : expiry <= 60 ? 'is-warn' : ''}`}>
+              <Clock size={14} />
+              {expired ? 'Mã đã hết hạn' : <>Hiệu lực còn <strong>{formatCountdown(expiry)}</strong></>}
+            </span>
           </div>
-          <SubmitButton loading={loading} loadingText="Đang xác thực..." disabled={otp.length < 6}>
+          <div className="au-otp">
+            <OtpInput value={otp} onChange={setOtp} disabled={loading || expired} />
+          </div>
+          <SubmitButton loading={loading} loadingText="Đang xác thực..." disabled={expired || otp.length < 6}>
             Xác nhận mã <ArrowRight size={17} />
           </SubmitButton>
           <div className="au-resend">
             {resendCooldown > 0 ? (
               <span>Gửi lại mã sau <strong>{resendCooldown}s</strong></span>
             ) : (
-              <button
-                type="button"
-                className="au-link"
-                onClick={() => {
-                  setResendCooldown(30);
-                  toast.success('Đã gửi lại mã OTP mới!');
-                }}
-              >
-                <RotateCw size={14} /> Gửi lại mã
+              <button type="button" className="au-link" onClick={handleResend} disabled={resending}>
+                <RotateCw size={14} /> {resending ? 'Đang gửi...' : 'Gửi lại mã'}
               </button>
             )}
             <span className="au-dot" aria-hidden="true">•</span>
@@ -601,6 +651,7 @@ export default function AuthModal({ initialTab = TAB.LOGIN, onClose }) {
   const [registerStep, setRegisterStep] = useState(REGISTER_STEP.FORM);
   const [pendingRegistration, setPendingRegistration] = useState(null);
   const [forgotEmail, setForgotEmail] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
 
   // Esc để đóng
   useEffect(() => {
@@ -630,7 +681,8 @@ export default function AuthModal({ initialTab = TAB.LOGIN, onClose }) {
     setTab(TAB.FORGOT);
   }
 
-  function handleBackToLogin() {
+  function handleBackToLogin(email) {
+    setLoginEmail(email || '');
     setTab(TAB.LOGIN);
   }
 
@@ -740,7 +792,7 @@ export default function AuthModal({ initialTab = TAB.LOGIN, onClose }) {
           ) : (
             <div className="au-pane" key={tab}>
               {tab === TAB.LOGIN && (
-                <LoginForm onClose={onClose} onForgotPassword={handleForgotPassword} />
+                <LoginForm onClose={onClose} onForgotPassword={handleForgotPassword} initialEmail={loginEmail} />
               )}
               {tab === TAB.REGISTER && <RegisterForm onOtpStep={handleOtpStep} />}
 
