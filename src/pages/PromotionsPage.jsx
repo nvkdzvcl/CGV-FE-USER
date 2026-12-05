@@ -244,7 +244,7 @@ export default function PromotionsPage() {
               <div className="section-header" style={{ marginTop: 32 }}>
                 <div className="section-title">
                   <Tag className="section-title-icon" size={22} />
-                  <span>Mã giảm giá của bạn</span>
+                  <span>Mã giảm giá đang áp dụng</span>
                 </div>
               </div>
 

@@ -95,7 +95,14 @@ function BarcodeSvg({ value, height = 50 }) {
   );
 }
 
+// Bọc ngoài: chưa có vé thì không render gì. Hook nằm hết trong TicketDetailContent để luôn được gọi
+// theo cùng thứ tự (trước đây useCallback/useEffect nằm sau lệnh return sớm, vi phạm rules-of-hooks).
 export default function TicketDetailModal({ booking, onClose }) {
+  if (!booking) return null;
+  return <TicketDetailContent booking={booking} onClose={onClose} />;
+}
+
+function TicketDetailContent({ booking, onClose }) {
   const printableRef = useRef(null);
   const { currentUser } = useAuth();
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -178,8 +185,6 @@ export default function TicketDetailModal({ booking, onClose }) {
 
     return () => { isMounted = false; };
   }, [booking]);
-
-  if (!booking) return null;
 
   const isConfirmed = booking.status === 'CONFIRMED' || booking.status === 'SUCCESS' || booking.status === 'ĐÃ THANH TOÁN';
   const cleanId = String(booking.bookingId || '').replace(/-/g, '').slice(0, 10).toUpperCase();

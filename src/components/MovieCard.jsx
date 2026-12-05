@@ -82,7 +82,7 @@ export default function MovieCard({ movie, onBookTicket }) {
               <div className="movie-poster movie-poster-placeholder" role="img" aria-label={`Chưa có poster cho ${movie.title}`}>
                 <Film size={34} aria-hidden="true" />
                 <span>{movie.title}</span>
-                <small>PHIM DEMO</small>
+                <small>Chưa có poster</small>
               </div>
             )}
 

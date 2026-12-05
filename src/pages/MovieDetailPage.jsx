@@ -162,6 +162,7 @@ export default function MovieDetailPage({ onOpenBooking }) {
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState("info");
   const [isTrailerOpen, setIsTrailerOpen] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
 
   // 7 ngày chiếu động
   const dateOptions = useMemo(() => generateNextDays(7), []);
@@ -368,11 +369,12 @@ export default function MovieDetailPage({ onOpenBooking }) {
         <div className="movie-detail-hero-inner">
           {/* Left Column: Poster & Quick Action */}
           <div className="movie-detail-poster-card">
-            {movie.posterUrl ? (
-              <img src={movie.posterUrl} alt={movie.title} className="movie-detail-poster-img" loading="eager" />
+            {movie.posterUrl && !posterFailed ? (
+              <img src={movie.posterUrl} alt={movie.title} className="movie-detail-poster-img" loading="eager"
+                onError={() => setPosterFailed(true)} />
             ) : (
               <div className="movie-detail-poster-img movie-poster-placeholder" role="img" aria-label={`Chưa có poster cho ${movie.title}`}>
-                <Film size={34} aria-hidden="true" /><span>{movie.title}</span><small>PHIM DEMO</small>
+                <Film size={34} aria-hidden="true" /><span>{movie.title}</span><small>Chưa có poster</small>
               </div>
             )}
             {embedTrailerUrl && (
