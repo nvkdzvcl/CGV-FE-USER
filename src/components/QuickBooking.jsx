@@ -333,12 +333,16 @@ export default function QuickBooking({ onSelectBooking }) {
             {isSearching && <span style={{ color: 'var(--primary)', fontSize: '0.65rem' }}>Đang tìm...</span>}
           </label>
           <div className="qb-search-wrapper">
+            {/* Đóng dropdown: hiện phim đang chọn (phim đầu tiên được chọn sẵn); mở: ô tìm kiếm */}
             <input
               type="text"
               className="qb-search-input"
-              placeholder="Gõ tìm tên phim..."
-              value={searchKeyword}
-              onFocus={() => setIsMovieDropdownOpen(true)}
+              placeholder={selectedMovie?.title || 'Gõ tìm tên phim...'}
+              value={isMovieDropdownOpen ? searchKeyword : (selectedMovie?.title || searchKeyword)}
+              onFocus={() => {
+                setSearchKeyword('');
+                setIsMovieDropdownOpen(true);
+              }}
               onChange={(e) => {
                 setSearchKeyword(e.target.value);
                 setIsMovieDropdownOpen(true);
@@ -361,7 +365,7 @@ export default function QuickBooking({ onSelectBooking }) {
                     className={`qb-search-item ${selectedMovie?.id === m.id ? 'active' : ''}`}
                     onClick={() => {
                       setSelectedMovie(m);
-                      setSearchKeyword(m.title);
+                      setSearchKeyword('');
                       setIsMovieDropdownOpen(false);
                     }}
                   >
