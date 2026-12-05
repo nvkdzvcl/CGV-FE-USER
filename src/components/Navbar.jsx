@@ -241,8 +241,8 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
-                background: 'rgba(231, 26, 15, 0.12)',
-                border: '1px solid rgba(231, 26, 15, 0.35)',
+                background: 'rgba(225, 29, 72, 0.12)',
+                border: '1px solid rgba(225, 29, 72, 0.35)',
                 color: '#fff',
                 padding: '6px 14px',
                 borderRadius: 20,
@@ -253,7 +253,7 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
                 marginRight: 6
               }}
             >
-              <Ticket size={15} style={{ color: '#e71a0f' }} />
+              <Ticket size={15} style={{ color: '#e11d48' }} />
               <span>Vé của tôi</span>
             </button>
           )}
@@ -293,9 +293,9 @@ export default function Navbar({ onOpenAuth, currentUser, onLogout }) {
                       setUserMenuOpen(false);
                       navigate("/profile?tab=bookings");
                     }}
-                    style={{ background: 'rgba(231, 26, 15, 0.08)', fontWeight: 600 }}
+                    style={{ background: 'rgba(225, 29, 72, 0.08)', fontWeight: 600 }}
                   >
-                    <Ticket size={16} style={{ color: '#e71a0f' }} />
+                    <Ticket size={16} style={{ color: '#e11d48' }} />
                     <span style={{ color: '#fff' }}>Vé của tôi (Lịch sử)</span>
                   </button>
 

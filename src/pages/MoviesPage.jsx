@@ -394,8 +394,8 @@ export default function MoviesPage({ onOpenBooking }) {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          background: currentPage === p ? 'var(--primary, #e71a0f)' : 'rgba(255, 255, 255, 0.06)',
-                          borderColor: currentPage === p ? 'var(--primary, #e71a0f)' : 'rgba(255, 255, 255, 0.1)',
+                          background: currentPage === p ? 'var(--primary, #e11d48)' : 'rgba(255, 255, 255, 0.06)',
+                          borderColor: currentPage === p ? 'var(--primary, #e11d48)' : 'rgba(255, 255, 255, 0.1)',
                           color: '#fff',
                           fontWeight: currentPage === p ? 700 : 500
                         }}

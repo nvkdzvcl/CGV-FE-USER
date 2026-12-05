@@ -84,7 +84,7 @@
 }
 .cinema-card.selected {
   border-color: var(--primary);
-  box-shadow: 0 0 25px rgba(231, 26, 15, 0.35);
+  box-shadow: 0 0 25px rgba(225, 29, 72, 0.35);
   background: linear-gradient(180deg, #171c2b 0%, #121520 100%);
 }
 
@@ -294,9 +294,9 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 .schedule-slot-btn:hover {
-  background: rgba(231, 26, 15, 0.16);
-  border-color: #e71a0f;
-  box-shadow: 0 8px 24px rgba(231, 26, 15, 0.35);
+  background: rgba(225, 29, 72, 0.16);
+  border-color: #e11d48;
+  box-shadow: 0 8px 24px rgba(225, 29, 72, 0.35);
   transform: translateY(-3px);
 }
 .schedule-slot-btn:hover .schedule-slot-time {
@@ -307,7 +307,7 @@
   color: #cbd5e1;
 }
 .schedule-slot-btn:hover .slot-format-badge.format-4dx {
-  background: rgba(231, 26, 15, 0.35);
+  background: rgba(225, 29, 72, 0.35);
   color: #ffffff;
   border-color: #ff4d5a;
 }
@@ -354,10 +354,10 @@
   border: 1px solid rgba(245, 158, 11, 0.4);
 }
 .slot-format-badge.format-4dx {
-  background: rgba(231, 26, 15, 0.22);
+  background: rgba(225, 29, 72, 0.22);
   color: #ff4d5a;
-  border: 1px solid rgba(231, 26, 15, 0.5);
-  box-shadow: 0 0 8px rgba(231, 26, 15, 0.3);
+  border: 1px solid rgba(225, 29, 72, 0.5);
+  box-shadow: 0 0 8px rgba(225, 29, 72, 0.3);
 }
 
 .slot-sub-badge {
@@ -498,10 +498,10 @@
 }
 
 .mobile-region-chip.active {
-  background: var(--primary, #e71a0f);
-  border-color: var(--primary, #e71a0f);
+  background: var(--primary, #e11d48);
+  border-color: var(--primary, #e11d48);
   color: #fff;
-  box-shadow: 0 0 10px rgba(231, 26, 15, 0.4);
+  box-shadow: 0 0 10px rgba(225, 29, 72, 0.4);
 }
 
 .mobile-cinema-picker {

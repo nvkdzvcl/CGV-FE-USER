@@ -170,7 +170,7 @@
   background: #141722;
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 12px;
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.85), 0 0 25px rgba(231, 26, 15, 0.25);
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.85), 0 0 25px rgba(225, 29, 72, 0.25);
   z-index: 99999;
   overflow: hidden;
   animation: fadeInModal 0.2s ease-out;
@@ -211,7 +211,7 @@
   transition: background 0.15s ease;
 }
 .search-result-item:hover {
-  background: rgba(231, 26, 15, 0.12);
+  background: rgba(225, 29, 72, 0.12);
 }
 
 .search-result-thumb {
@@ -257,7 +257,7 @@
   transition: all 0.2s ease;
 }
 .search-dropdown-footer:hover {
-  background: rgba(231, 26, 15, 0.2);
+  background: rgba(225, 29, 72, 0.2);
   color: #fff;
 }
 
@@ -476,9 +476,9 @@
 }
 .mobile-nav-link:hover,
 .mobile-nav-link.active {
-  background: rgba(231, 26, 15, 0.15);
-  color: #ff3344;
-  border-left: 3px solid #e71a0f;
+  background: rgba(225, 29, 72, 0.15);
+  color: #f43f5e;
+  border-left: 3px solid #e11d48;
 }
 
 .mobile-drawer-footer {

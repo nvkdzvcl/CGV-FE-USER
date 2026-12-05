@@ -882,7 +882,7 @@ export default function ProfilePage({ onOpenAuth }) {
                               <strong style={{ color: '#fff', fontSize: '0.92rem' }}>
                                 {(b.seatLabels?.length || b.seatIds?.length || 0)} ghế
                                 {b.seatLabels && b.seatLabels.length > 0 && (
-                                  <span style={{ color: '#e71a0f', marginLeft: 6, fontWeight: 700 }}>
+                                  <span style={{ color: '#e11d48', marginLeft: 6, fontWeight: 700 }}>
                                     ({b.seatLabels.join(', ')})
                                   </span>
                                 )}

@@ -399,7 +399,7 @@ export default function CinemasPage({ onOpenBooking }) {
           {/* Mobile Fast Filter Bar (Regions & Cinema Switcher) */}
           <div className="mobile-cinemas-bar">
             <div className="mobile-bar-label">
-              <MapPin size={15} color="#e71a0f" />
+              <MapPin size={15} color="#e11d48" />
               <span>Khu vực rạp chiếu:</span>
             </div>
             <div className="mobile-region-chips">
@@ -470,7 +470,7 @@ export default function CinemasPage({ onOpenBooking }) {
               </span>
               <h2 className="cinema-hero-title">{heroCinema?.name || 'CGV Cinemas'}</h2>
               <div className="cinema-hero-addr">
-                <MapPin size={18} color="#e71a0f" style={{ flexShrink: 0 }} />
+                <MapPin size={18} color="#e11d48" style={{ flexShrink: 0 }} />
                 <span>{heroCinema?.address || 'Hệ thống rạp chiếu CGV toàn quốc'}</span>
               </div>
 
@@ -618,8 +618,8 @@ export default function CinemasPage({ onOpenBooking }) {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          background: cinemaPage === p ? 'var(--primary, #e71a0f)' : 'rgba(255, 255, 255, 0.06)',
-                          borderColor: cinemaPage === p ? 'var(--primary, #e71a0f)' : 'rgba(255, 255, 255, 0.1)',
+                          background: cinemaPage === p ? 'var(--primary, #e11d48)' : 'rgba(255, 255, 255, 0.06)',
+                          borderColor: cinemaPage === p ? 'var(--primary, #e11d48)' : 'rgba(255, 255, 255, 0.1)',
                           color: '#fff',
                           fontWeight: cinemaPage === p ? 700 : 500
                         }}
@@ -650,7 +650,7 @@ export default function CinemasPage({ onOpenBooking }) {
                   Lịch chiếu tại {selectedCinema?.name || 'CGV Cinemas'}
                 </h3>
                 <div style={{ fontSize: '0.9rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <MapPin size={15} color="#e71a0f" />
+                  <MapPin size={15} color="#e11d48" />
                   {selectedCinema?.address || 'Hệ thống rạp chiếu CGV'}
                 </div>
               </div>

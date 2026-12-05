@@ -274,13 +274,13 @@
   font-weight: 700;
   cursor: pointer;
   transition: all var(--transition-fast);
-  background: rgba(231, 26, 15, 0.12);
-  border: 1px solid rgba(231, 26, 15, 0.4);
+  background: rgba(225, 29, 72, 0.12);
+  border: 1px solid rgba(225, 29, 72, 0.4);
   color: var(--primary-hover);
 }
 
 .btn-near-me:hover {
-  background: rgba(231, 26, 15, 0.22);
+  background: rgba(225, 29, 72, 0.22);
   border-color: var(--primary);
   color: #fff;
   transform: translateY(-1px);
@@ -311,11 +311,11 @@
 }
 
 .schedule-pill.active {
-  background: rgba(231, 26, 15, 0.15);
+  background: rgba(225, 29, 72, 0.15);
   border-color: var(--primary);
   color: #fff;
   font-weight: 700;
-  box-shadow: 0 2px 10px rgba(231, 26, 15, 0.25);
+  box-shadow: 0 2px 10px rgba(225, 29, 72, 0.25);
 }
 
 .schedule-filter-options {
@@ -436,7 +436,7 @@
 }
 
 .address-pin-icon {
-  color: #e71a0f;
+  color: #e11d48;
   flex-shrink: 0;
 }
 
@@ -469,9 +469,9 @@
 }
 
 .schedule-slot-btn:hover {
-  background: rgba(231, 26, 15, 0.16);
-  border-color: #e71a0f;
-  box-shadow: 0 8px 25px rgba(231, 26, 15, 0.35);
+  background: rgba(225, 29, 72, 0.16);
+  border-color: #e11d48;
+  box-shadow: 0 8px 25px rgba(225, 29, 72, 0.35);
   transform: translateY(-3px);
 }
 
@@ -485,7 +485,7 @@
 }
 
 .schedule-slot-btn:hover .slot-format-badge.format-4dx {
-  background: rgba(231, 26, 15, 0.35);
+  background: rgba(225, 29, 72, 0.35);
   color: #ffffff;
   border-color: #ff4d5a;
 }
@@ -539,10 +539,10 @@
 }
 
 .slot-format-badge.format-4dx {
-  background: rgba(231, 26, 15, 0.22);
+  background: rgba(225, 29, 72, 0.22);
   color: #ff4d5a;
-  border: 1px solid rgba(231, 26, 15, 0.5);
-  box-shadow: 0 0 8px rgba(231, 26, 15, 0.3);
+  border: 1px solid rgba(225, 29, 72, 0.5);
+  box-shadow: 0 0 8px rgba(225, 29, 72, 0.3);
 }
 
 .slot-format-badge.format-screenx {

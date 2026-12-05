@@ -66,9 +66,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(231, 26, 15, 0.15);
-  color: #e71a0f;
-  border: 1px solid rgba(231, 26, 15, 0.3);
+  background: rgba(225, 29, 72, 0.15);
+  color: #e11d48;
+  border: 1px solid rgba(225, 29, 72, 0.3);
   padding: 5px 12px;
   border-radius: 8px;
   font-size: 0.8rem;
@@ -78,9 +78,9 @@
 }
 
 .btn-ticket-print:hover {
-  background: #e71a0f;
+  background: #e11d48;
   color: #fff;
-  border-color: #e71a0f;
+  border-color: #e11d48;
 }
 
 .btn-ticket-close {
@@ -131,7 +131,7 @@
 }
 
 .cgv-logo-text {
-  background: #e71a0f;
+  background: #e11d48;
   color: #ffffff;
   font-weight: 900;
   font-size: 1.25rem;
@@ -292,7 +292,7 @@
 .ticket-finance-total {
   font-size: 1.15rem;
   font-weight: 800;
-  color: #e71a0f;
+  color: #e11d48;
 }
 
 .ticket-finance-discount {
@@ -365,7 +365,7 @@
 }
 
 .scanner-icon {
-  color: #e71a0f;
+  color: #e11d48;
   flex-shrink: 0;
 }
 
@@ -524,7 +524,7 @@
   }
 
   .cgv-logo-text {
-    background: #e71a0f !important;
+    background: #e11d48 !important;
     color: #ffffff !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

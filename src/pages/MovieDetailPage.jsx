@@ -733,7 +733,7 @@ export default function MovieDetailPage({ onOpenBooking }) {
                               }}
                               onMouseEnter={e => {
                                 e.currentTarget.style.borderColor = 'var(--primary)';
-                                e.currentTarget.style.background = 'rgba(231, 26, 15, 0.12)';
+                                e.currentTarget.style.background = 'rgba(225, 29, 72, 0.12)';
                                 e.currentTarget.style.transform = 'translateY(-2px)';
                               }}
                               onMouseLeave={e => {

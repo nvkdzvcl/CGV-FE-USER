@@ -38,7 +38,7 @@ const USE_MOCK = import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true';
 
 // API khuyến mãi không có ảnh: mỗi thẻ dùng một nền màu cố định theo mã/ID để các thẻ phân biệt được.
 const PROMO_THEMES = [
-  'linear-gradient(135deg, #e71a0f 0%, #6d0a05 100%)',
+  'linear-gradient(135deg, #e11d48 0%, #6d0a05 100%)',
   'linear-gradient(135deg, #f59e0b 0%, #92400e 100%)',
   'linear-gradient(135deg, #8b5cf6 0%, #3b0764 100%)',
   'linear-gradient(135deg, #0ea5e9 0%, #0c4a6e 100%)',
@@ -208,7 +208,7 @@ export default function PromotionsPage() {
                     {/* Không có ảnh thì mức giảm đã nằm trên phần hình */}
                     {discLabel && hasImage && (
                       <div style={{ marginBottom: 8 }}>
-                        <span className="badge-tag" style={{ background: 'rgba(231,26,15,0.2)', color: '#ff4d5a', border: '1px solid rgba(231,26,15,0.4)' }}>
+                        <span className="badge-tag" style={{ background: 'rgba(225,29,72,0.2)', color: '#ff4d5a', border: '1px solid rgba(225,29,72,0.4)' }}>
                           {discLabel}
                         </span>
                       </div>

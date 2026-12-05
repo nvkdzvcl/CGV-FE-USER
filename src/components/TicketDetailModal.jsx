@@ -312,7 +312,7 @@ function TicketDetailContent({ booking, onClose }) {
       margin-bottom: 2px;
     }
     .cgv-logo-text {
-      background: #e71a0f !important;
+      background: #e11d48 !important;
       color: #ffffff !important;
       font-weight: 900;
       font-size: 1.25rem;
@@ -447,7 +447,7 @@ function TicketDetailContent({ booking, onClose }) {
     .ticket-finance-total {
       font-size: 1.15rem;
       font-weight: 800;
-      color: #e71a0f !important;
+      color: #e11d48 !important;
     }
     .ticket-finance-discount {
       font-size: 0.78rem;
@@ -493,7 +493,7 @@ function TicketDetailContent({ booking, onClose }) {
       justify-content: center;
     }
     .scanner-icon {
-      color: #e71a0f;
+      color: #e11d48;
       flex-shrink: 0;
     }
     .barcode-wrapper {
@@ -602,7 +602,7 @@ function TicketDetailContent({ booking, onClose }) {
         {/* Modal Actions Header */}
         <div className="ticket-modal-top-bar no-print">
           <div className="ticket-modal-top-title">
-            <Ticket size={20} style={{ color: '#e71a0f' }} />
+            <Ticket size={20} style={{ color: '#e11d48' }} />
             <span>Chi tiết vé xem phim CGV</span>
           </div>
           <div className="ticket-modal-top-buttons">
@@ -660,7 +660,7 @@ function TicketDetailContent({ booking, onClose }) {
             </div>
             <div className="ticket-customer-row">
               <span className="ticket-label"><Crown size={13} /> Hạng thành viên</span>
-              <span className="ticket-val" style={{ color: '#e71a0f', fontWeight: 700 }}>{customerTier}</span>
+              <span className="ticket-val" style={{ color: '#e11d48', fontWeight: 700 }}>{customerTier}</span>
             </div>
           </div>
 
@@ -690,7 +690,7 @@ function TicketDetailContent({ booking, onClose }) {
 
               <div className="ticket-info-item">
                 <span className="ticket-label"><Calendar size={13} /> Suất chiếu</span>
-                <span className="ticket-val font-semibold" style={{ color: '#e71a0f' }}>{formattedTime}</span>
+                <span className="ticket-val font-semibold" style={{ color: '#e11d48' }}>{formattedTime}</span>
               </div>
 
               <div className="ticket-info-item">
