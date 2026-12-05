@@ -3,6 +3,11 @@ import { Ticket, Search, Calendar, Film, MapPin, Clock, ChevronDown, Check } fro
 import { ApiService } from '../services/api';
 
 // Format time string to HH:mm
+// Suất đã bắt đầu thì không còn đặt được: loại khỏi danh sách ngày/suất của Đặt vé nhanh
+function isUpcoming(st) {
+  return !st.startTime || new Date(st.startTime).getTime() > Date.now();
+}
+
 function formatTime(isoStr) {
   if (!isoStr) return '';
   try {
@@ -203,7 +208,7 @@ export default function QuickBooking({ onSelectBooking }) {
     const dateSet = new Set();
     movieShowtimes.forEach(st => {
       const cId = st.roomResponse?.cinemaResponse?.id || st.cinemaId;
-      if (cId === selectedCinemaId && st.showDate) {
+      if (cId === selectedCinemaId && st.showDate && isUpcoming(st)) {
         // st.showDate có thể là Instant UTC hoặc chuỗi ngày
         const iso = st.showDate.substring(0, 10);
         dateSet.add(iso);
@@ -235,7 +240,7 @@ export default function QuickBooking({ onSelectBooking }) {
       .filter(st => {
         const cId = st.roomResponse?.cinemaResponse?.id || st.cinemaId;
         const dateMatch = st.showDate && st.showDate.substring(0, 10) === selectedDate;
-        return cId === selectedCinemaId && dateMatch;
+        return cId === selectedCinemaId && dateMatch && isUpcoming(st);
       })
       .map(st => {
         const timeStr = formatTime(st.startTime);

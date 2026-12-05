@@ -332,13 +332,14 @@
   margin: 35px auto 0;
   padding: 0 20px;
   display: grid;
-  grid-template-columns: 1fr 340px;
+  /* minmax(0, ...): không để nội dung dài (dải ngày, bảng lịch) kéo giãn cột làm tràn ngang trên điện thoại */
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 40px;
 }
 
 @media (max-width: 992px) {
   .movie-detail-main {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
