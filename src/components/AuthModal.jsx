@@ -7,22 +7,34 @@
  *  - Tất cả lỗi được bắt và hiển thị qua toast
  */
 
-import React, { useState } from 'react';
-import { X, Mail, Lock, User, Eye, EyeOff, ChevronLeft, Phone } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  X, Mail, Lock, User, Eye, EyeOff, ChevronLeft, Phone, Check,
+  Ticket, CreditCard, Crown, QrCode, Clock, RotateCw, AlertTriangle, ArrowRight,
+} from 'lucide-react';
 import { login, registerInit, registerVerify, buildSocialLoginUrl } from '../services/authService';
 import { getMyProfile } from '../services/userService';
 import { useAuth } from '../hooks/useAuth';
 import OtpInput from './OtpInput';
 import toast from '../services/toastService';
+import '../styles/auth-modal-v2.css';
 
 // ─────────── Hằng số ───────────
 const TAB = { LOGIN: 'login', REGISTER: 'register', FORGOT: 'forgot' };
 const REGISTER_STEP = { FORM: 'form', OTP: 'otp' };
 
+// Những gì tài khoản thật sự dùng được trong hệ thống
+const BENEFITS = [
+  { icon: Ticket, text: 'Chọn ghế trực tiếp trên sơ đồ phòng chiếu' },
+  { icon: CreditCard, text: 'Thanh toán an toàn qua VNPay' },
+  { icon: QrCode, text: 'Vé điện tử có mã QR để soát vé tại rạp' },
+  { icon: Crown, text: 'Lên hạng thành viên theo chi tiêu trong năm' },
+];
+
 // ─────────── Google SVG Icon ───────────
 function GoogleIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none">
+    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
       <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.5 6.8 29.5 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/>
       <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 13 24 13c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.5 6.8 29.5 4 24 4 16.3 4 9.7 8.4 6.3 14.7z"/>
       <path fill="#4CAF50" d="M24 44c5.2 0 9.9-1.9 13.5-5.1l-6.2-5.2C29.4 35.5 26.8 36 24 36c-5.3 0-9.7-3.3-11.3-7.9l-6.5 5C9.6 39.6 16.3 44 24 44z"/>
@@ -31,14 +43,83 @@ function GoogleIcon() {
   );
 }
 
+// ─────────── Khối giao diện dùng chung ───────────
+function Field({ label, icon: Icon, aside, hint, children }) {
+  return (
+    <div className="au-field">
+      <div className="au-label-row">
+        <label className="au-label">{label}</label>
+        {aside}
+      </div>
+      <div className="au-input-wrap">
+        {Icon && <Icon size={17} className="au-input-icon" />}
+        {children}
+      </div>
+      {hint && <p className="au-hint">{hint}</p>}
+    </div>
+  );
+}
+
+function PasswordInput({ value, onChange, disabled, autoComplete, autoFocus, placeholder = '••••••••' }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <>
+      <input
+        type={visible ? 'text' : 'password'}
+        className="au-input has-toggle"
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        required
+        minLength={6}
+        autoComplete={autoComplete}
+        autoFocus={autoFocus}
+      />
+      <button
+        type="button"
+        className="au-toggle"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+      >
+        {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+      </button>
+    </>
+  );
+}
+
+function SubmitButton({ loading, loadingText, disabled, children }) {
+  return (
+    <button type="submit" className="au-btn au-btn-primary" disabled={loading || disabled}>
+      {loading ? (
+        <><span className="au-spin" /> {loadingText}</>
+      ) : (
+        children
+      )}
+    </button>
+  );
+}
+
+function Stepper({ steps, current }) {
+  return (
+    <ol className="au-stepper" aria-label="Các bước">
+      {steps.map((label, i) => {
+        const state = i < current ? 'done' : i === current ? 'active' : '';
+        return (
+          <li key={label} className={`au-step ${state}`} aria-current={i === current ? 'step' : undefined}>
+            <span className="au-step-dot">{i < current ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
+            <span className="au-step-label">{label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 // ─────────── Social Login Button ───────────
 function SocialLoginButton({ onClick }) {
   return (
-    <button
-      type="button"
-      className="btn-social btn-social-google"
-      onClick={onClick}
-    >
+    <button type="button" className="au-btn au-google" onClick={onClick}>
       <GoogleIcon />
       <span>Tiếp tục với Google</span>
     </button>
@@ -72,14 +153,14 @@ function OtpStep({ email, password, fullName, phone, onBack, onSuccess }) {
   const [expired, setExpired] = useState(false);
 
   // Đếm ngược resend cooldown
-  React.useEffect(() => {
+  useEffect(() => {
     if (resendCooldown <= 0) return;
     const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [resendCooldown]);
 
   // Đếm ngược thời hạn OTP (5 phút)
-  React.useEffect(() => {
+  useEffect(() => {
     if (expired || expiry <= 0) {
       setExpired(true);
       return;
@@ -125,78 +206,54 @@ function OtpStep({ email, password, fullName, phone, onBack, onSuccess }) {
     }
   }
 
-  // Màu timer theo trạng thái
-  const expiryColor = expired
-    ? '#ef4444'
-    : expiry <= 60
-      ? '#f59e0b'
-      : 'var(--text-muted)';
+  const expiryTone = expired ? 'is-expired' : expiry <= 60 ? 'is-warn' : '';
 
   return (
-    <div className="otp-step">
-      <button type="button" className="otp-back-btn" onClick={onBack}>
-        <ChevronLeft size={16} />
-        Quay lại
-      </button>
+    <div className="au-pane">
+      <Stepper steps={['Thông tin', 'Xác thực email']} current={1} />
 
-      <div className="otp-header">
-        <div className="otp-icon-wrap">
-          <Mail size={28} />
-        </div>
-        <h4 className="otp-title">Xác thực email</h4>
-        <p className="otp-subtitle">
-          Mã OTP 6 chữ số đã được gửi đến
-          <br />
-          <strong style={{ color: '#fff' }}>{email}</strong>
+      <div className="au-otp-head">
+        <span className="au-otp-icon"><Mail size={24} /></span>
+        <p className="au-desc">
+          Nhập mã 6 chữ số đã gửi tới<br /><strong>{email}</strong>
         </p>
-      </div>
-
-      {/* Timer thời hạn OTP */}
-      <div className="otp-expiry-row">
-        <span className="otp-expiry-label">Hiệu lực còn:</span>
-        <span className="otp-expiry-value" style={{ color: expiryColor }}>
-          {expired ? 'Đã hết hạn' : formatCountdown(expiry)}
+        <span className={`au-expiry ${expiryTone}`}>
+          <Clock size={14} />
+          {expired ? 'Mã đã hết hạn' : <>Hiệu lực còn <strong>{formatCountdown(expiry)}</strong></>}
         </span>
       </div>
 
-      <form onSubmit={handleVerify}>
-        <div className="otp-input-wrapper">
+      <form className="au-form" onSubmit={handleVerify} noValidate>
+        <div className="au-otp">
           <OtpInput value={otp} onChange={setOtp} disabled={loading || expired} />
         </div>
 
         {expired && (
-          <p className="otp-expired-notice">
-            ⚠️ Mã OTP đã hết hạn. Bấm "Gửi lại" để nhận mã mới.
-          </p>
+          <p className="au-alert"><AlertTriangle size={15} /> Mã OTP đã hết hạn. Bấm "Gửi lại mã" để nhận mã mới.</p>
         )}
 
-        <button
-          type="submit"
-          className="btn-primary"
-          style={{ width: '100%', marginTop: 16 }}
-          disabled={loading || expired || otp.replace(/\s/g, '').length < 6}
+        <SubmitButton
+          loading={loading}
+          loadingText="Đang xác thực..."
+          disabled={expired || otp.replace(/\s/g, '').length < 6}
         >
-          {loading ? (
-            <span className="btn-loading">
-              <span className="spinner-sm" /> Đang xác thực...
-            </span>
-          ) : (
-            'Xác nhận & Tạo tài khoản'
-          )}
-        </button>
-
-        <div className="otp-resend">
-          {resendCooldown > 0 ? (
-            <span className="otp-resend-countdown">
-              Gửi lại sau <strong>{resendCooldown}s</strong>
-            </span>
-          ) : (
-            <button type="button" className="otp-resend-btn" onClick={handleResend}>
-              Không nhận được mã? Gửi lại
-            </button>
-          )}
-        </div>
+          Xác nhận &amp; tạo tài khoản
+        </SubmitButton>
       </form>
+
+      <div className="au-resend">
+        {resendCooldown > 0 ? (
+          <span>Gửi lại mã sau <strong>{resendCooldown}s</strong></span>
+        ) : (
+          <button type="button" className="au-link" onClick={handleResend}>
+            <RotateCw size={14} /> Gửi lại mã
+          </button>
+        )}
+      </div>
+
+      <button type="button" className="au-back" onClick={onBack}>
+        <ChevronLeft size={16} /> Sửa thông tin đăng ký
+      </button>
     </div>
   );
 }
@@ -206,7 +263,6 @@ function LoginForm({ onClose, onForgotPassword }) {
   const { loginWithTokens } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e) {
@@ -234,74 +290,40 @@ function LoginForm({ onClose, onForgotPassword }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <div className="auth-form-group">
-        <label className="auth-label">Email tài khoản</label>
-        <div className="auth-input-wrap">
-          <Mail size={16} className="auth-input-icon" />
-          <input
-            type="email"
-            className="auth-input auth-input-icon-left"
-            placeholder="example@gmail.com"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            disabled={loading}
-            required
-            autoComplete="email"
-          />
-        </div>
-      </div>
+    <form className="au-form" onSubmit={handleSubmit} noValidate>
+      <Field label="Email tài khoản" icon={Mail}>
+        <input
+          type="email"
+          className="au-input"
+          placeholder="example@gmail.com"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          disabled={loading}
+          required
+          autoComplete="email"
+        />
+      </Field>
 
-      <div className="auth-form-group">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <label className="auth-label">Mật khẩu</label>
-          <button
-            type="button"
-            className="auth-forgot-link"
-            onClick={() => onForgotPassword(username)}
-            tabIndex={-1}
-          >
+      <Field
+        label="Mật khẩu"
+        icon={Lock}
+        aside={(
+          <button type="button" className="au-link au-link-sm" onClick={() => onForgotPassword(username)}>
             Quên mật khẩu?
           </button>
-        </div>
-        <div className="auth-input-wrap">
-          <Lock size={16} className="auth-input-icon" />
-          <input
-            type={showPassword ? 'text' : 'password'}
-            className="auth-input auth-input-icon-left auth-input-icon-right"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={loading}
-            required
-            autoComplete="current-password"
-          />
-          <button
-            type="button"
-            className="auth-input-toggle"
-            onClick={() => setShowPassword((v) => !v)}
-            tabIndex={-1}
-            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          >
-            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-          </button>
-        </div>
-      </div>
-
-      <button
-        type="submit"
-        className="btn-primary"
-        style={{ width: '100%', marginTop: 8 }}
-        disabled={loading}
-      >
-        {loading ? (
-          <span className="btn-loading">
-            <span className="spinner-sm" /> Đang đăng nhập...
-          </span>
-        ) : (
-          'Đăng nhập ngay'
         )}
-      </button>
+      >
+        <PasswordInput
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={loading}
+          autoComplete="current-password"
+        />
+      </Field>
+
+      <SubmitButton loading={loading} loadingText="Đang đăng nhập..." disabled={!username.trim() || !password}>
+        Đăng nhập <ArrowRight size={17} />
+      </SubmitButton>
     </form>
   );
 }
@@ -312,7 +334,6 @@ function RegisterForm({ onOtpStep }) {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e) {
@@ -348,30 +369,27 @@ function RegisterForm({ onOtpStep }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <div className="auth-form-group">
-        <label className="auth-label">Họ và tên</label>
-        <div className="auth-input-wrap">
-          <User size={16} className="auth-input-icon" />
+    <form className="au-form" onSubmit={handleSubmit} noValidate>
+      <Stepper steps={['Thông tin', 'Xác thực email']} current={0} />
+
+      <div className="au-grid-2">
+        <Field label="Họ và tên" icon={User}>
           <input
             type="text"
-            className="auth-input auth-input-icon-left"
+            className="au-input"
             placeholder="Nguyễn Văn A"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             disabled={loading}
             required
+            autoComplete="name"
           />
-        </div>
-      </div>
+        </Field>
 
-      <div className="auth-form-group">
-        <label className="auth-label">Số điện thoại</label>
-        <div className="auth-input-wrap">
-          <Phone size={16} className="auth-input-icon" />
+        <Field label="Số điện thoại" icon={Phone}>
           <input
             type="tel"
-            className="auth-input auth-input-icon-left"
+            className="au-input"
             placeholder="0912345678"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -379,84 +397,51 @@ function RegisterForm({ onOtpStep }) {
             required
             autoComplete="tel"
           />
-        </div>
+        </Field>
       </div>
 
-      <div className="auth-form-group">
-        <label className="auth-label">Email tài khoản</label>
-        <div className="auth-input-wrap">
-          <Mail size={16} className="auth-input-icon" />
-          <input
-            type="email"
-            className="auth-input auth-input-icon-left"
-            placeholder="example@gmail.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={loading}
-            required
-            autoComplete="email"
-          />
-        </div>
-      </div>
+      <Field label="Email tài khoản" icon={Mail} hint="Mã OTP xác thực sẽ được gửi tới email này.">
+        <input
+          type="email"
+          className="au-input"
+          placeholder="example@gmail.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={loading}
+          required
+          autoComplete="email"
+        />
+      </Field>
 
-      <div className="auth-form-group">
-        <label className="auth-label">Mật khẩu (ít nhất 6 ký tự)</label>
-        <div className="auth-input-wrap">
-          <Lock size={16} className="auth-input-icon" />
-          <input
-            type={showPassword ? 'text' : 'password'}
-            className="auth-input auth-input-icon-left auth-input-icon-right"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={loading}
-            required
-            minLength={6}
-            autoComplete="new-password"
-          />
-          <button
-            type="button"
-            className="auth-input-toggle"
-            onClick={() => setShowPassword((v) => !v)}
-            tabIndex={-1}
-            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          >
-            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-          </button>
-        </div>
-      </div>
+      <Field label="Mật khẩu" icon={Lock} hint="Ít nhất 6 ký tự.">
+        <PasswordInput
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={loading}
+          autoComplete="new-password"
+        />
+      </Field>
 
-      <button
-        type="submit"
-        className="btn-primary"
-        style={{ width: '100%', marginTop: 8 }}
-        disabled={loading}
-      >
-        {loading ? (
-          <span className="btn-loading">
-            <span className="spinner-sm" /> Đang gửi OTP...
-          </span>
-        ) : (
-          'Tạo tài khoản →'
-        )}
-      </button>
+      <SubmitButton loading={loading} loadingText="Đang gửi OTP...">
+        Tiếp tục <ArrowRight size={17} />
+      </SubmitButton>
     </form>
   );
 }
 
 // ─────────── Forgot Password Form ───────────
+const FORGOT_STEPS = ['EMAIL', 'OTP', 'RESET'];
+
 function ForgotPasswordForm({ initialEmail = '', onBackToLogin }) {
   const [step, setStep] = useState('EMAIL'); // 'EMAIL' | 'OTP' | 'RESET'
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(30);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (step === 'OTP' && resendCooldown > 0) {
       const t = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
       return () => clearTimeout(t);
@@ -510,188 +495,101 @@ function ForgotPasswordForm({ initialEmail = '', onBackToLogin }) {
     }, 500);
   };
 
+  const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+
   return (
-    <div className="forgot-password-wrap">
+    <div className="au-pane">
+      <Stepper steps={['Email', 'Mã OTP', 'Mật khẩu mới']} current={FORGOT_STEPS.indexOf(step)} />
+
       {step === 'EMAIL' && (
-        <form onSubmit={handleSendOtp} noValidate>
-          <p className="auth-step-desc">
-            Nhập địa chỉ email tài khoản để nhận mã xác thực OTP đặt lại mật khẩu.
-          </p>
-          <div className="auth-form-group">
-            <label className="auth-label">Email tài khoản</label>
-            <div className="auth-input-wrap">
-              <Mail size={16} className="auth-input-icon" />
-              <input
-                type="email"
-                className="auth-input auth-input-icon-left"
-                placeholder="example@gmail.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={loading}
-                required
-                autoFocus
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            style={{ width: '100%', marginTop: 8 }}
-            disabled={loading}
-          >
-            {loading ? (
-              <span className="btn-loading">
-                <span className="spinner-sm" /> Đang gửi OTP...
-              </span>
-            ) : (
-              'Gửi mã xác thực OTP →'
-            )}
-          </button>
-
-          <div style={{ textAlign: 'center', marginTop: 18 }}>
-            <button
-              type="button"
-              className="auth-link-btn"
-              onClick={() => onBackToLogin(email)}
-            >
-              <ChevronLeft size={16} style={{ display: 'inline', verticalAlign: 'middle' }} />
-              Quay lại Đăng nhập
-            </button>
-          </div>
+        <form className="au-form" onSubmit={handleSendOtp} noValidate>
+          <p className="au-desc">Nhập email tài khoản để nhận mã xác thực đặt lại mật khẩu.</p>
+          <Field label="Email tài khoản" icon={Mail}>
+            <input
+              type="email"
+              className="au-input"
+              placeholder="example@gmail.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={loading}
+              required
+              autoFocus
+              autoComplete="email"
+            />
+          </Field>
+          <SubmitButton loading={loading} loadingText="Đang gửi mã...">
+            Gửi mã xác thực <ArrowRight size={17} />
+          </SubmitButton>
         </form>
       )}
 
       {step === 'OTP' && (
-        <form onSubmit={handleVerifyOtp} noValidate>
-          <p className="auth-step-desc">
-            Mã OTP gồm 6 chữ số đã được gửi tới <strong>{email}</strong>. Vui lòng nhập bên dưới:
+        <form className="au-form" onSubmit={handleVerifyOtp} noValidate>
+          <p className="au-desc au-center">
+            Nhập mã 6 chữ số đã gửi tới<br /><strong>{email}</strong>
           </p>
-
-          <div className="otp-input-container" style={{ margin: '20px 0' }}>
-            <OtpInput value={otp} onChange={setOtp} length={6} disabled={loading} />
+          <div className="au-otp">
+            <OtpInput value={otp} onChange={setOtp} disabled={loading} />
           </div>
-
-          <div style={{ textAlign: 'center', marginTop: 12, marginBottom: 16 }}>
+          <SubmitButton loading={loading} loadingText="Đang xác thực..." disabled={otp.length < 6}>
+            Xác nhận mã <ArrowRight size={17} />
+          </SubmitButton>
+          <div className="au-resend">
             {resendCooldown > 0 ? (
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Gửi lại mã sau <strong>{resendCooldown}s</strong>
-              </span>
+              <span>Gửi lại mã sau <strong>{resendCooldown}s</strong></span>
             ) : (
               <button
                 type="button"
-                className="otp-resend-btn"
+                className="au-link"
                 onClick={() => {
                   setResendCooldown(30);
                   toast.success('Đã gửi lại mã OTP mới!');
                 }}
               >
-                Không nhận được mã? Gửi lại
+                <RotateCw size={14} /> Gửi lại mã
               </button>
             )}
-          </div>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            style={{ width: '100%' }}
-            disabled={loading || otp.length < 6}
-          >
-            {loading ? (
-              <span className="btn-loading">
-                <span className="spinner-sm" /> Đang xác thực...
-              </span>
-            ) : (
-              'Xác nhận OTP →'
-            )}
-          </button>
-
-          <div style={{ textAlign: 'center', marginTop: 18 }}>
-            <button
-              type="button"
-              className="auth-link-btn"
-              onClick={() => setStep('EMAIL')}
-            >
-              <ChevronLeft size={16} style={{ display: 'inline', verticalAlign: 'middle' }} />
-              Đổi địa chỉ email khác
+            <span className="au-dot" aria-hidden="true">•</span>
+            <button type="button" className="au-link" onClick={() => setStep('EMAIL')}>
+              Đổi email
             </button>
           </div>
         </form>
       )}
 
       {step === 'RESET' && (
-        <form onSubmit={handleResetPassword} noValidate>
-          <p className="auth-step-desc">
-            Nhập mật khẩu mới cho tài khoản <strong>{email}</strong>.
-          </p>
-
-          <div className="auth-form-group">
-            <label className="auth-label">Mật khẩu mới (tối thiểu 6 ký tự)</label>
-            <div className="auth-input-wrap">
-              <Lock size={16} className="auth-input-icon" />
-              <input
-                type={showNew ? 'text' : 'password'}
-                className="auth-input auth-input-icon-left auth-input-icon-right"
-                placeholder="••••••••"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                disabled={loading}
-                required
-                minLength={6}
-                autoFocus
-              />
-              <button
-                type="button"
-                className="auth-input-toggle"
-                onClick={() => setShowNew((v) => !v)}
-                tabIndex={-1}
-              >
-                {showNew ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          <div className="auth-form-group">
-            <label className="auth-label">Xác nhận mật khẩu mới</label>
-            <div className="auth-input-wrap">
-              <Lock size={16} className="auth-input-icon" />
-              <input
-                type={showConfirm ? 'text' : 'password'}
-                className="auth-input auth-input-icon-left auth-input-icon-right"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={loading}
-                required
-                minLength={6}
-              />
-              <button
-                type="button"
-                className="auth-input-toggle"
-                onClick={() => setShowConfirm((v) => !v)}
-                tabIndex={-1}
-              >
-                {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="btn-primary"
-            style={{ width: '100%', marginTop: 8 }}
-            disabled={loading}
+        <form className="au-form" onSubmit={handleResetPassword} noValidate>
+          <p className="au-desc">Đặt mật khẩu mới cho <strong>{email}</strong>.</p>
+          <Field label="Mật khẩu mới" icon={Lock} hint="Ít nhất 6 ký tự.">
+            <PasswordInput
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              disabled={loading}
+              autoComplete="new-password"
+              autoFocus
+            />
+          </Field>
+          <Field
+            label="Nhập lại mật khẩu mới"
+            icon={Lock}
+            hint={mismatch ? <span className="au-hint-error">Mật khẩu nhập lại chưa khớp.</span> : null}
           >
-            {loading ? (
-              <span className="btn-loading">
-                <span className="spinner-sm" /> Đang cập nhật...
-              </span>
-            ) : (
-              'Cập nhật mật khẩu mới 🚀'
-            )}
-          </button>
+            <PasswordInput
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              disabled={loading}
+              autoComplete="new-password"
+            />
+          </Field>
+          <SubmitButton loading={loading} loadingText="Đang cập nhật...">
+            Cập nhật mật khẩu
+          </SubmitButton>
         </form>
       )}
+
+      <button type="button" className="au-back" onClick={() => onBackToLogin(email)}>
+        <ChevronLeft size={16} /> Quay lại đăng nhập
+      </button>
     </div>
   );
 }
@@ -703,6 +601,13 @@ export default function AuthModal({ initialTab = TAB.LOGIN, onClose }) {
   const [registerStep, setRegisterStep] = useState(REGISTER_STEP.FORM);
   const [pendingRegistration, setPendingRegistration] = useState(null);
   const [forgotEmail, setForgotEmail] = useState('');
+
+  // Esc để đóng
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   function handleSwitchTab(newTab) {
     setTab(newTab);
@@ -725,7 +630,7 @@ export default function AuthModal({ initialTab = TAB.LOGIN, onClose }) {
     setTab(TAB.FORGOT);
   }
 
-  function handleBackToLogin(email) {
+  function handleBackToLogin() {
     setTab(TAB.LOGIN);
   }
 
@@ -754,111 +659,108 @@ export default function AuthModal({ initialTab = TAB.LOGIN, onClose }) {
     window.location.href = url;
   }
 
+  const isOtp = tab !== TAB.FORGOT && registerStep === REGISTER_STEP.OTP && pendingRegistration;
   const showTabs = registerStep === REGISTER_STEP.FORM && tab !== TAB.FORGOT;
 
+  const heading = tab === TAB.FORGOT
+    ? { title: 'Khôi phục mật khẩu', sub: 'Lấy lại quyền truy cập tài khoản qua email.' }
+    : isOtp
+      ? { title: 'Xác thực email', sub: 'Bước cuối để hoàn tất tạo tài khoản.' }
+      : tab === TAB.REGISTER
+        ? { title: 'Tạo tài khoản', sub: 'Đăng ký để đặt vé và theo dõi hạng thành viên.' }
+        : { title: 'Chào mừng trở lại', sub: 'Đăng nhập để đặt vé và xem lịch sử giao dịch.' };
+
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="auth-modal-box" onClick={(e) => e.stopPropagation()}>
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          className="modal-close-btn"
-          aria-label="Đóng"
-        >
-          <X size={20} />
-        </button>
-
-        {/* Header */}
-        <div className="auth-modal-header">
-          <h3 className="auth-modal-title">
-            {tab === TAB.FORGOT ? 'Khôi phục mật khẩu' : 'Chào mừng đến CineGo'}
-          </h3>
-        </div>
-
-        {/* Tabs - chỉ hiện khi không đang ở bước OTP và không ở tab Forgot */}
-        {showTabs && (
-          <div className="auth-tabs">
-            <div
-              className={`auth-tab ${tab === TAB.LOGIN ? 'active' : ''}`}
-              onClick={() => handleSwitchTab(TAB.LOGIN)}
-              role="button"
-              tabIndex={0}
-            >
-              Đăng nhập
-            </div>
-            <div
-              className={`auth-tab ${tab === TAB.REGISTER ? 'active' : ''}`}
-              onClick={() => handleSwitchTab(TAB.REGISTER)}
-              role="button"
-              tabIndex={0}
-            >
-              Đăng ký
-            </div>
+    <div className="au-backdrop" onClick={onClose}>
+      <div
+        className="au-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="au-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <aside className="au-side" aria-hidden="true">
+          <span className="au-logo">CGV</span>
+          <div className="au-side-body">
+            <h2 className="au-side-title">Đặt vé xem phim chỉ trong vài bước</h2>
+            <ul className="au-benefits">
+              {BENEFITS.map(({ icon: Icon, text }) => (
+                <li key={text}><span><Icon size={16} /></span>{text}</li>
+              ))}
+            </ul>
           </div>
-        )}
+          <p className="au-side-foot">Một tài khoản cho mọi rạp trong hệ thống.</p>
+        </aside>
 
-        {/* Content */}
-        {tab === TAB.FORGOT ? (
-          <ForgotPasswordForm
-            initialEmail={forgotEmail}
-            onBackToLogin={handleBackToLogin}
-          />
-        ) : registerStep === REGISTER_STEP.OTP && pendingRegistration ? (
-          <OtpStep
-            email={pendingRegistration.email}
-            password={pendingRegistration.password}
-            fullName={pendingRegistration.fullName}
-            phone={pendingRegistration.phone}
-            onBack={handleOtpBack}
-            onSuccess={handleRegisterSuccess}
-          />
-        ) : (
-          <>
-            {tab === TAB.LOGIN && (
-              <LoginForm onClose={onClose} onForgotPassword={handleForgotPassword} />
-            )}
-            {tab === TAB.REGISTER && <RegisterForm onOtpStep={handleOtpStep} />}
+        <div className="au-main">
+          <button type="button" onClick={onClose} className="au-close" aria-label="Đóng">
+            <X size={20} />
+          </button>
 
-            {/* Divider */}
-            <div className="auth-divider">
-              <span>hoặc tiếp tục với</span>
+          <header className="au-head">
+            <span className="au-logo au-logo-sm">CGV</span>
+            <h3 id="au-title" className="au-title">{heading.title}</h3>
+            <p className="au-sub">{heading.sub}</p>
+          </header>
+
+          {showTabs && (
+            <div className="au-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === TAB.LOGIN}
+                className={`au-tab ${tab === TAB.LOGIN ? 'active' : ''}`}
+                onClick={() => handleSwitchTab(TAB.LOGIN)}
+              >
+                Đăng nhập
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === TAB.REGISTER}
+                className={`au-tab ${tab === TAB.REGISTER ? 'active' : ''}`}
+                onClick={() => handleSwitchTab(TAB.REGISTER)}
+              >
+                Đăng ký
+              </button>
             </div>
+          )}
 
-            {/* Social Login Buttons */}
-            <div className="auth-social-btns">
-              <SocialLoginButton
-                onClick={handleSocialLogin}
-              />
-            </div>
-
-            {/* Switch Tab hint */}
-            <div className="auth-switch-hint">
-              {tab === TAB.LOGIN ? (
-                <>
-                  Chưa có tài khoản?{' '}
-                  <button
-                    type="button"
-                    className="auth-link-btn"
-                    onClick={() => handleSwitchTab(TAB.REGISTER)}
-                  >
-                    Đăng ký ngay
-                  </button>
-                </>
-              ) : (
-                <>
-                  Đã có tài khoản?{' '}
-                  <button
-                    type="button"
-                    className="auth-link-btn"
-                    onClick={() => handleSwitchTab(TAB.LOGIN)}
-                  >
-                    Đăng nhập
-                  </button>
-                </>
+          {tab === TAB.FORGOT ? (
+            <ForgotPasswordForm initialEmail={forgotEmail} onBackToLogin={handleBackToLogin} />
+          ) : isOtp ? (
+            <OtpStep
+              email={pendingRegistration.email}
+              password={pendingRegistration.password}
+              fullName={pendingRegistration.fullName}
+              phone={pendingRegistration.phone}
+              onBack={handleOtpBack}
+              onSuccess={handleRegisterSuccess}
+            />
+          ) : (
+            <div className="au-pane" key={tab}>
+              {tab === TAB.LOGIN && (
+                <LoginForm onClose={onClose} onForgotPassword={handleForgotPassword} />
               )}
+              {tab === TAB.REGISTER && <RegisterForm onOtpStep={handleOtpStep} />}
+
+              <div className="au-divider"><span>hoặc</span></div>
+              <SocialLoginButton onClick={handleSocialLogin} />
+
+              <p className="au-switch">
+                {tab === TAB.LOGIN ? (
+                  <>Chưa có tài khoản?{' '}
+                    <button type="button" className="au-link" onClick={() => handleSwitchTab(TAB.REGISTER)}>Đăng ký ngay</button>
+                  </>
+                ) : (
+                  <>Đã có tài khoản?{' '}
+                    <button type="button" className="au-link" onClick={() => handleSwitchTab(TAB.LOGIN)}>Đăng nhập</button>
+                  </>
+                )}
+              </p>
             </div>
-          </>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
