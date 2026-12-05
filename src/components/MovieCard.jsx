@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Clock, Play, Info, Film } from "lucide-react";
+import { Play, Film, Clapperboard } from "lucide-react";
+import "../styles/movie-card.css";
 import TrailerModal from "./TrailerModal";
 
 const AGE_CONFIG = {
@@ -25,7 +26,8 @@ const formatVnDate = (dateStr) => {
   }
 };
 
-export default function MovieCard({ movie, onBookTicket }) {
+// variant: 'default' (trang chủ) | 'compact' (danh sách phim: Đặt vé + nút trailer)
+export default function MovieCard({ movie, onBookTicket, variant = 'default' }) {
   const navigate = useNavigate();
   const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
@@ -44,184 +46,83 @@ export default function MovieCard({ movie, onBookTicket }) {
     }
   };
 
-  const getMovieModes = (m) => {
-    if (m?.supportedModes) {
-      const modes = [];
-      const supp = String(m.supportedModes).toUpperCase();
-      if (supp.includes('SUBTITLED') || supp.includes('PHU_DE')) modes.push('Phụ đề');
-      if (supp.includes('DUBBED') || supp.includes('LONG_TIENG')) modes.push('Lồng tiếng');
-      if (supp.includes('VOICEOVER') || supp.includes('THUYET_MINH')) modes.push('Thuyết minh');
-      if (modes.length > 0) return modes;
-    }
-    const modes = [];
-    const sub = (m?.subtitle || '').toLowerCase();
-    const lang = (m?.language || '').toLowerCase();
-    if (sub.includes('phụ đề') || sub.includes('tiếng việt') || lang.includes('anh') || lang.includes('hàn') || lang.includes('nhật')) {
-      modes.push('Phụ đề');
-    }
-    if (lang.includes('lồng tiếng') || sub.includes('lồng tiếng')) {
-      modes.push('Lồng tiếng');
-    }
-    return modes.length > 0 ? modes : ['Phụ đề'];
-  };
-
-  const movieModes = getMovieModes(movie);
-
   const genreText = Array.isArray(movie?.genre)
     ? movie.genre.slice(0, 2).join(", ")
-    : (typeof movie?.genre === "string" ? movie.genre : (movie?.genres || "Hành động"));
+    : (typeof movie?.genre === "string" ? movie.genre : (movie?.genres || ""));
+
+  const duration = movie.durationMinutes || movie.duration;
+  const metaText = [genreText, duration ? `${duration} phút` : ''].filter(Boolean).join(' · ');
 
   return (
     <>
-      <div className="movie-card">
-        <div className="movie-poster-wrapper">
-          <Link to={`/movies/${movie.id}`} className="movie-poster-clickable" title={`Xem chi tiết phim ${movie.title}`}>
-            {movie.posterUrl && !posterFailed ? (
-              <img src={movie.posterUrl} alt={movie.title} className="movie-poster" loading="lazy" onError={() => setPosterFailed(true)} />
-            ) : (
-              <div className="movie-poster movie-poster-placeholder" role="img" aria-label={`Chưa có poster cho ${movie.title}`}>
-                <Film size={34} aria-hidden="true" />
-                <span>{movie.title}</span>
-                <small>Chưa có poster</small>
-              </div>
-            )}
-
-            {/* Hover overlay with quick play trailer button */}
-            <div className="movie-poster-play-overlay">
-              <button
-                type="button"
-                className="movie-play-icon-circle"
-                onClick={handleOpenTrailer}
-                title="Xem nhanh Trailer"
-              >
-                <Play size={22} fill="#fff" />
-              </button>
-              <span className="movie-play-overlay-text">Xem Trailer</span>
-            </div>
-          </Link>
-
-          {/* Badges Overlay on Poster: Left is Status (always) + Featured (beside it), Right is Age Rating */}
-          <div className="movie-poster-badges">
-            <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-              <span className={`movie-status-pill ${isNowShowing ? "status-now-showing" : "status-coming-soon"}`}>
-                {isNowShowing ? (
-                  <>
-                    <span className="status-live-dot" />
-                    Đang chiếu
-                  </>
-                ) : (
-                  "Sắp chiếu"
-                )}
-              </span>
-              {movie.isFeatured && (
-                <span
-                  style={{
-                    fontSize: '0.65rem',
-                    fontWeight: 700,
-                    color: '#fff',
-                    background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                    padding: '2px 7px',
-                    borderRadius: 10,
-                    boxShadow: '0 2px 6px rgba(245, 158, 11, 0.4)',
-                    letterSpacing: '0.02em',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 3
-                  }}
-                  title="Phim nổi bật CGV"
-                >
-                  ⭐ Nổi bật
-                </span>
-              )}
-            </div>
-
-            {movie.ageRating && (
-              <span
-                className={`movie-age-badge ${ageInfo.className}`}
-                title={ageInfo.name}
-              >
-                {ageInfo.label}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="movie-info">
-          <h4 className="movie-title">
-            <Link to={`/movies/${movie.id}`} className="movie-title-link" title={movie.title}>
-              <span className="movie-title-text">{movie.title}</span>
-            </Link>
-          </h4>
-          
-          {/* Clean Typographic Sub-Info (No boxy clutter) */}
-          <div className="movie-meta-line">
-            <span className="movie-meta-genre">{genreText}</span>
-            <span className="meta-dot">•</span>
-            <span className="movie-meta-duration">
-              <Clock size={12} /> {movie.durationMinutes || movie.duration || 120} phút
+      <article className={`mc ${variant === 'compact' ? 'mc-compact' : ''}`}>
+        <Link to={`/movies/${movie.id}`} className="mc-poster" title={`Xem chi tiết phim ${movie.title}`}>
+          {movie.posterUrl && !posterFailed ? (
+            <img src={movie.posterUrl} alt={movie.title} loading="lazy" onError={() => setPosterFailed(true)} />
+          ) : (
+            <span className="mc-poster-empty" role="img" aria-label={`Chưa có poster cho ${movie.title}`}>
+              <Film size={34} aria-hidden="true" />
+              <span>{movie.title}</span>
             </span>
-          </div>
+          )}
+          {movie.ageRating && (
+            <span className={`mc-age ${ageInfo.className}`} title={ageInfo.name}>{ageInfo.label}</span>
+          )}
+          {variant !== 'compact' && (
+            <span className="mc-hover">
+              <span className="mc-hover-title">{isNowShowing ? 'Đặt nhanh' : 'Sắp chiếu'}</span>
+              <span className="mc-hover-actions">
+                {isNowShowing && (
+                  <button
+                    type="button"
+                    className="mc-btn mc-btn-red"
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); onBookTicket?.(movie); }}
+                  >
+                    Đặt vé
+                  </button>
+                )}
+                <button type="button" className="mc-btn" onClick={handleOpenTrailer}>
+                  <Play size={12} fill="currentColor" /> Trailer
+                </button>
+              </span>
+            </span>
+          )}
+        </Link>
 
+        <div className="mc-body">
+          <h4 className="mc-title">
+            <Link to={`/movies/${movie.id}`} title={movie.title}>{movie.title}</Link>
+          </h4>
+          {metaText && <div className="mc-meta">{metaText}</div>}
           {!isNowShowing && movie.releaseDate && (
-            <div className="movie-release-banner">
-              Khởi chiếu: <strong>{formatVnDate(movie.releaseDate)}</strong>
-            </div>
+            <div className="mc-release">Khởi chiếu: {formatVnDate(movie.releaseDate)}</div>
           )}
 
-          <div className="movie-sub-badges">
-            {movieModes.map((mode, idx) => (
-              <span key={idx} className={`movie-format-pill ${mode === 'Lồng tiếng' ? 'dubbed' : ''}`}>
-                {mode}
-              </span>
-            ))}
-            {movie.country && <span className="movie-country-text">{movie.country}</span>}
-          </div>
-
-          {isNowShowing ? (
-            <div className="movie-card-actions-row">
-              <button
-                className="btn-book-ticket"
-                onClick={() => onBookTicket && onBookTicket(movie)}
-                style={{ flex: 1 }}
-              >
-                Đặt vé
+          {variant === 'compact' ? (
+            <div className="mc-actions">
+              {isNowShowing ? (
+                <button type="button" className="mc-btn mc-btn-red mc-grow" onClick={() => onBookTicket?.(movie)}>Đặt vé</button>
+              ) : (
+                <Link to={`/movies/${movie.id}`} className="mc-btn mc-grow">Chi tiết</Link>
+              )}
+              <button type="button" className="mc-btn mc-icon" onClick={handleOpenTrailer} aria-label={`Xem trailer ${movie.title}`}>
+                <Clapperboard size={16} />
               </button>
-              <Link
-                to={`/movies/${movie.id}`}
-                className="btn-card-detail"
-                title="Xem chi tiết, diễn viên & trailer"
-              >
-                <Info size={14} style={{ marginRight: 4 }} />
-                Chi tiết
-              </Link>
             </div>
           ) : (
-            <div className="movie-card-actions-row">
-              <button
-                type="button"
-                className="btn-card-trailer"
-                onClick={handleOpenTrailer}
-                title="Xem nhanh Trailer"
-                style={{ flex: 1 }}
-              >
-                <Play size={13} fill="currentColor" />
-                Trailer
-              </button>
-              <Link
-                to={`/movies/${movie.id}`}
-                className="btn-card-detail"
-                title="Xem chi tiết phim"
-                style={{ flex: 1 }}
-              >
-                <Info size={14} style={{ marginRight: 4 }} />
-                Chi tiết
-              </Link>
+            <div className="mc-actions">
+              {isNowShowing ? (
+                <button type="button" className="mc-btn mc-btn-red mc-grow" onClick={() => onBookTicket?.(movie)}>Đặt vé</button>
+              ) : (
+                <button type="button" className="mc-btn mc-grow" onClick={handleOpenTrailer}>Trailer</button>
+              )}
+              <Link to={`/movies/${movie.id}`} className="mc-btn mc-grow">Chi tiết</Link>
             </div>
           )}
         </div>
-      </div>
+      </article>
 
-      {/* Quick Trailer Modal if triggered from poster */}
+      {/* Xem nhanh trailer */}
       <TrailerModal
         isOpen={isTrailerModalOpen}
         onClose={() => setIsTrailerModalOpen(false)}
