@@ -22,6 +22,7 @@ import { MOVIES, CINEMAS } from "../data/mockData";
 import { ApiService } from "../services/api";
 import TrailerModal from "../components/TrailerModal";
 import CgvAuraLoader from "../components/CgvAuraLoader";
+import toast from '../services/toastService';
 
 const AGE_CONFIG = {
   T18: {
@@ -308,7 +309,7 @@ export default function MovieDetailPage({ onOpenBooking }) {
       }
     } else {
       navigator.clipboard.writeText(window.location.href);
-      alert("Đã sao chép liên kết phim vào clipboard!");
+      toast.success("Đã sao chép liên kết phim vào clipboard!");
     }
   };
 
@@ -476,7 +477,7 @@ export default function MovieDetailPage({ onOpenBooking }) {
                 <button
                   className="btn-detail-book"
                   style={{ background: "#333b4d" }}
-                  onClick={() => alert("Phim sắp khởi chiếu. Bạn có thể theo dõi fanpage CGV để nhận lịch chiếu sớm nhất!")}
+                  onClick={() => toast.info("Phim sắp khởi chiếu. Bạn có thể theo dõi fanpage CGV để nhận lịch chiếu sớm nhất!")}
                 >
                   <Calendar size={18} />
                   Sắp khởi chiếu {movie.releaseDate ? `(${formatVnDate(movie.releaseDate)})` : ""}

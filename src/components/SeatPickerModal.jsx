@@ -4,6 +4,7 @@ import { ApiService } from '../services/api';
 import { realtime, REALTIME_EVENTS } from '../services/realtimeService';
 import { useSeatSocket } from '../hooks/useSeatSocket';
 import { useAuth } from '../hooks/useAuth';
+import toast from '../services/toastService';
 
 const DEFAULT_ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const DEFAULT_COLS = 10;
@@ -530,7 +531,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
               ApiService.releaseSeats(showtimeId, dbIds).catch(() => {});
               ApiService.reportExpiredLock(showtimeId).catch(() => {});
             }
-            alert('Bạn không có thao tác nào trong hơn 1 phút. Ghế đã được tự động giải phóng để nhường cho khán giả khác.');
+            toast.warning('Bạn không có thao tác nào trong hơn 1 phút. Ghế đã được tự động giải phóng để nhường cho khán giả khác.', 6000);
             onClose();
             return 0;
           }
@@ -553,7 +554,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timer);
-          alert('Hết thời gian giữ ghế (4 phút). Ghế đã tự động được nhả về hệ thống.');
+          toast.warning('Hết thời gian giữ ghế (4 phút). Ghế đã tự động được nhả về hệ thống.', 6000);
           if (selectedSeatIds.length > 0 && showtimeId && showtimeId.length === 36) {
             const dbIds = selectedSeatIds.map(id => seats[id]?.dbId).filter(id => id && id.length === 36);
             if (dbIds.length > 0) {
@@ -605,12 +606,12 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
     }
     if (checkoutLoading || checkoutError) return;
     if (pendingCheckout) {
-      alert('Ghế của đơn cũ đang chờ VNPay. Hãy tiếp tục hoặc đối soát đơn cũ, không chọn lại ghế.');
+      toast.warning('Ghế của đơn cũ đang chờ VNPay. Hãy tiếp tục hoặc đối soát đơn cũ, không chọn lại ghế.');
       return;
     }
     if (isLoadingSeats || seatLoadError) return;
     if (isMaintenanceRoom) {
-      alert('Phòng chiếu này hiện đang được bảo trì kỹ thuật. Quý khách vui lòng chọn phòng khác!');
+      toast.warning('Phòng chiếu này hiện đang được bảo trì kỹ thuật. Quý khách vui lòng chọn phòng khác!');
       return;
     }
 
@@ -618,7 +619,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
 
     const seat = seats[id];
     if (!seat || !seat.dbId) {
-      alert('Sơ đồ ghế đang được đồng bộ từ phòng chiếu máy chủ. Vui lòng thử lại sau giây lát!');
+      toast.info('Sơ đồ ghế đang được đồng bộ từ phòng chiếu máy chủ. Vui lòng thử lại sau giây lát!');
       return;
     }
     const isSelected = selectedSeatIds.includes(id);
@@ -650,7 +651,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
       }
     } else {
       if (selectedSeatIds.length >= 8) {
-        alert('Mỗi tài khoản chỉ được chọn tối đa 8 ghế trong một suất chiếu!');
+        toast.warning('Mỗi tài khoản chỉ được chọn tối đa 8 ghế trong một suất chiếu!');
         return;
       }
 
@@ -677,7 +678,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
               [id]: { ...prev[id], status: 'available' }
             };
           });
-          alert(err.message || 'Không thể giữ ghế này lúc này. Vui lòng chọn ghế khác!');
+          toast.error(err.message || 'Không thể giữ ghế này lúc này. Vui lòng chọn ghế khác!');
         }
       }
     }
@@ -757,7 +758,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
       window.location.href = url;
     } catch (err) {
       setCheckoutError(err.message || 'Không kiểm tra được đơn chờ thanh toán. Vui lòng tải lại trang.');
-      alert(err.message || 'Không thể tiếp tục đơn đang thanh toán. Vui lòng liên hệ hỗ trợ.');
+      toast.error(err.message || 'Không thể tiếp tục đơn đang thanh toán. Vui lòng liên hệ hỗ trợ.');
     } finally {
       setIsCheckingOut(false);
     }
@@ -775,12 +776,12 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
       return;
     }
     if (isMaintenanceRoom) {
-      alert('Phòng chiếu này hiện đang được bảo trì kỹ thuật, tạm ngưng nhận đặt vé. Quý khách vui lòng chọn phòng hoặc suất chiếu khác!');
+      toast.warning('Phòng chiếu này hiện đang được bảo trì kỹ thuật, tạm ngưng nhận đặt vé. Quý khách vui lòng chọn phòng hoặc suất chiếu khác!');
       return;
     }
 
     if (selectedSeatIds.length === 0) {
-      alert('Vui lòng chọn ít nhất một ghế ngồi.');
+      toast.warning('Vui lòng chọn ít nhất một ghế ngồi.');
       return;
     }
 
@@ -791,7 +792,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
     if (await resumeActiveCheckout()) return;
     const targetShowtimeId = showtimeId;
     if (!targetShowtimeId || targetShowtimeId.length !== 36) {
-      alert('Chưa có thông tin suất chiếu hợp lệ (UUID). Vui lòng chọn lại suất chiếu!');
+      toast.warning('Chưa có thông tin suất chiếu hợp lệ (UUID). Vui lòng chọn lại suất chiếu!');
       return;
     }
 
@@ -817,7 +818,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
     }
 
     if (seatDbIds.length === 0) {
-      alert('Sơ đồ ghế đang được đồng bộ với máy chủ rạp. Vui lòng thử lại sau 1-2 giây!');
+      toast.info('Sơ đồ ghế đang được đồng bộ với máy chủ rạp. Vui lòng thử lại sau 1-2 giây!');
       return;
     }
 
@@ -849,9 +850,9 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
       throw new Error('Không nhận được URL VNPay. Kiểm tra trạng thái giao dịch trước khi thử lại.');
     } catch (err) {
       console.error('Checkout error:', err);
-      alert(createdBookingId
+      toast.error(createdBookingId
         ? 'Đơn đã được tạo nhưng chưa rõ kết quả tạo giao dịch. Kiểm tra lịch sử vé trước khi thao tác tiếp.'
-        : (err.message || 'Không thể tạo đơn đặt vé lúc này. Vui lòng thử lại.'));
+        : (err.message || 'Không thể tạo đơn đặt vé lúc này. Vui lòng thử lại.'), 8000);
     } finally {
       setIsCheckingOut(false);
     }

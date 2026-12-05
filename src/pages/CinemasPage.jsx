@@ -20,6 +20,7 @@ import CgvAuraLoader from '../components/CgvAuraLoader';
 import { CINEMAS, REGIONS, MOVIES } from '../data/mockData';
 import { ApiService } from '../services/api';
 import { AMENITY_OPTIONS, getCinemaAmenities, amenityLabel } from '../utils/amenities';
+import toast from '../services/toastService';
 
 // Helper to generate next 7 days starting from today
 function generateNextDays(count = 7) {
@@ -204,7 +205,7 @@ export default function CinemasPage({ onOpenBooking }) {
   // GPS Locate
   const handleFindNearby = () => {
     if (!navigator.geolocation) {
-      alert('Trình duyệt của bạn không hỗ trợ định vị GPS.');
+      toast.warning('Trình duyệt của bạn không hỗ trợ định vị GPS.');
       return;
     }
     setIsLocating(true);
@@ -226,7 +227,7 @@ export default function CinemasPage({ onOpenBooking }) {
       },
       (err) => {
         setIsLocating(false);
-        alert('Không thể lấy vị trí hiện tại. Vui lòng cho phép quyền truy cập vị trí trong trình duyệt.');
+        toast.error('Không thể lấy vị trí hiện tại. Vui lòng cho phép quyền truy cập vị trí trong trình duyệt.');
       },
       { timeout: 10000 }
     );

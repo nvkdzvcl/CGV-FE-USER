@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Ticket, Search, Calendar, Film, MapPin, Clock, ChevronDown, Check } from 'lucide-react';
 import { ApiService } from '../services/api';
+import toast from '../services/toastService';
 
 // Format time string to HH:mm
 // Suất đã bắt đầu thì không còn đặt được: loại khỏi danh sách ngày/suất của Đặt vé nhanh
@@ -282,17 +283,17 @@ export default function QuickBooking({ onSelectBooking }) {
     e.preventDefault();
 
     if (!selectedMovie) {
-      alert('Vui lòng chọn một bộ phim.');
+      toast.warning('Vui lòng chọn một bộ phim.');
       return;
     }
 
     if (!currentSelectedCinema) {
-      alert('Phim hiện chưa có cụm rạp nào có lịch chiếu.');
+      toast.warning('Phim hiện chưa có cụm rạp nào có lịch chiếu.');
       return;
     }
 
     if (!currentSelectedSlot) {
-      alert('Vui lòng chọn suất chiếu hợp lệ.');
+      toast.warning('Vui lòng chọn suất chiếu hợp lệ.');
       return;
     }
 
