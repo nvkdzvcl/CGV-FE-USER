@@ -6,6 +6,8 @@ import SeatPickerModal from './components/SeatPickerModal';
 import MovieScheduleModal from './components/MovieScheduleModal';
 import AuthModal from './components/AuthModal';
 import ToastContainer from './components/ToastContainer';
+import ConfirmDialogHost from './components/ConfirmDialogHost';
+import { confirmDialog } from './services/confirmService';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './hooks/useAuth';
@@ -46,11 +48,19 @@ function AppContent() {
       toast.info(`🏢 Cụm rạp ${payload?.name ? `"${payload.name}"` : ''} vừa cập nhật trạng thái [${statusText}].`);
     };
 
+    // Làm mới token thất bại: báo cho khách biết thay vì lặng lẽ đăng xuất
+    const handleSessionExpired = (e) => {
+      if (e.detail?.hadSession === false) return; // khách chưa đăng nhập gọi API cần quyền
+      toast.warning('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 6000);
+    };
+
     window.addEventListener('cgv_realtime_movie_updated', handleMovieUpdated);
     window.addEventListener('cgv_realtime_cinema_updated', handleCinemaUpdated);
+    window.addEventListener('cgv_session_expired', handleSessionExpired);
     return () => {
       window.removeEventListener('cgv_realtime_movie_updated', handleMovieUpdated);
       window.removeEventListener('cgv_realtime_cinema_updated', handleCinemaUpdated);
+      window.removeEventListener('cgv_session_expired', handleSessionExpired);
     };
   }, []);
 
@@ -63,7 +73,12 @@ function AppContent() {
   };
 
   const handleLogout = async () => {
-    if (window.confirm('Bạn có chắc chắn muốn đăng xuất tài khoản?')) {
+    if (await confirmDialog({
+      title: 'Đăng xuất',
+      message: 'Bạn có chắc chắn muốn đăng xuất tài khoản? Ghế đang giữ (nếu có) sẽ được nhả.',
+      confirmText: 'Đăng xuất',
+      cancelText: 'Ở lại',
+    })) {
       try {
         await seatReleaseRef.current?.();
       } catch (err) {
@@ -124,7 +139,7 @@ function AppContent() {
           {/* VNPAY payment return route */}
           <Route path="/payment/vnpay-return" element={<VnpayReturnPage />} />
           {/* User profile route */}
-          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile" element={<ProfilePage onOpenAuth={handleOpenAuth} />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>
@@ -176,6 +191,7 @@ export default function App() {
           <AppContent />
           {/* ToastContainer phải trong Router để có thể navigate */}
           <ToastContainer />
+          <ConfirmDialogHost />
         </AuthProvider>
       </ErrorBoundary>
     </Router>

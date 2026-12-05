@@ -1,8 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Ticket, Search, Calendar, Film, MapPin, Clock, ChevronDown, Check } from 'lucide-react';
 import { ApiService } from '../services/api';
+import toast from '../services/toastService';
 
 // Format time string to HH:mm
+// Suất đã bắt đầu thì không còn đặt được: loại khỏi danh sách ngày/suất của Đặt vé nhanh
+function isUpcoming(st) {
+  return !st.startTime || new Date(st.startTime).getTime() > Date.now();
+}
+
 function formatTime(isoStr) {
   if (!isoStr) return '';
   try {
@@ -203,7 +209,7 @@ export default function QuickBooking({ onSelectBooking }) {
     const dateSet = new Set();
     movieShowtimes.forEach(st => {
       const cId = st.roomResponse?.cinemaResponse?.id || st.cinemaId;
-      if (cId === selectedCinemaId && st.showDate) {
+      if (cId === selectedCinemaId && st.showDate && isUpcoming(st)) {
         // st.showDate có thể là Instant UTC hoặc chuỗi ngày
         const iso = st.showDate.substring(0, 10);
         dateSet.add(iso);
@@ -235,7 +241,7 @@ export default function QuickBooking({ onSelectBooking }) {
       .filter(st => {
         const cId = st.roomResponse?.cinemaResponse?.id || st.cinemaId;
         const dateMatch = st.showDate && st.showDate.substring(0, 10) === selectedDate;
-        return cId === selectedCinemaId && dateMatch;
+        return cId === selectedCinemaId && dateMatch && isUpcoming(st);
       })
       .map(st => {
         const timeStr = formatTime(st.startTime);
@@ -277,17 +283,17 @@ export default function QuickBooking({ onSelectBooking }) {
     e.preventDefault();
 
     if (!selectedMovie) {
-      alert('Vui lòng chọn một bộ phim.');
+      toast.warning('Vui lòng chọn một bộ phim.');
       return;
     }
 
     if (!currentSelectedCinema) {
-      alert('Phim hiện chưa có cụm rạp nào có lịch chiếu.');
+      toast.warning('Phim hiện chưa có cụm rạp nào có lịch chiếu.');
       return;
     }
 
     if (!currentSelectedSlot) {
-      alert('Vui lòng chọn suất chiếu hợp lệ.');
+      toast.warning('Vui lòng chọn suất chiếu hợp lệ.');
       return;
     }
 
@@ -327,12 +333,16 @@ export default function QuickBooking({ onSelectBooking }) {
             {isSearching && <span style={{ color: 'var(--primary)', fontSize: '0.65rem' }}>Đang tìm...</span>}
           </label>
           <div className="qb-search-wrapper">
+            {/* Đóng dropdown: hiện phim đang chọn (phim đầu tiên được chọn sẵn); mở: ô tìm kiếm */}
             <input
               type="text"
               className="qb-search-input"
-              placeholder="Gõ tìm tên phim..."
-              value={searchKeyword}
-              onFocus={() => setIsMovieDropdownOpen(true)}
+              placeholder={selectedMovie?.title || 'Gõ tìm tên phim...'}
+              value={isMovieDropdownOpen ? searchKeyword : (selectedMovie?.title || searchKeyword)}
+              onFocus={() => {
+                setSearchKeyword('');
+                setIsMovieDropdownOpen(true);
+              }}
               onChange={(e) => {
                 setSearchKeyword(e.target.value);
                 setIsMovieDropdownOpen(true);
@@ -355,7 +365,7 @@ export default function QuickBooking({ onSelectBooking }) {
                     className={`qb-search-item ${selectedMovie?.id === m.id ? 'active' : ''}`}
                     onClick={() => {
                       setSelectedMovie(m);
-                      setSearchKeyword(m.title);
+                      setSearchKeyword('');
                       setIsMovieDropdownOpen(false);
                     }}
                   >

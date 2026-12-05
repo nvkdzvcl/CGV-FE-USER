@@ -7,6 +7,27 @@
   min-height: calc(100vh - 160px);
 }
 
+.profile-login-required {
+  max-width: 460px;
+  margin: 60px auto 0;
+  padding: 36px 28px;
+  text-align: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+}
+.profile-login-required h2 {
+  margin: 14px 0 8px;
+  font-size: 1.3rem;
+  color: #fff;
+}
+.profile-login-required p {
+  margin-bottom: 20px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
 /* ── Profile Header Banner ── */
 .profile-hero {
   position: relative;

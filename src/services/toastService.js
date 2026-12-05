@@ -19,7 +19,19 @@ let toastIdCounter = 0;
  * @param {string} message
  * @param {number} [duration=4000]
  */
+// Bỏ toast trùng (cùng loại, cùng nội dung) trong 1 giây: React StrictMode chạy hàm cập nhật state
+// hai lần ở chế độ dev, và các bộ đếm giờ giữ ghế gọi toast bên trong hàm đó.
+const DEDUPE_MS = 1000;
+const recentToasts = new Map();
+
 function emit(type, message, duration = 4000) {
+  const key = `${type}|${message}`;
+  const now = Date.now();
+  if (now - (recentToasts.get(key) || 0) < DEDUPE_MS) return;
+  recentToasts.set(key, now);
+  if (recentToasts.size > 50) {
+    for (const [k, at] of recentToasts) if (now - at >= DEDUPE_MS) recentToasts.delete(k);
+  }
   const toast = { id: ++toastIdCounter, type, message, duration };
   listeners.forEach((fn) => fn({ action: 'ADD', toast }));
 }

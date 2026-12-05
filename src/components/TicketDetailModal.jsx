@@ -95,7 +95,14 @@ function BarcodeSvg({ value, height = 50 }) {
   );
 }
 
+// Bọc ngoài: chưa có vé thì không render gì. Hook nằm hết trong TicketDetailContent để luôn được gọi
+// theo cùng thứ tự (trước đây useCallback/useEffect nằm sau lệnh return sớm, vi phạm rules-of-hooks).
 export default function TicketDetailModal({ booking, onClose }) {
+  if (!booking) return null;
+  return <TicketDetailContent booking={booking} onClose={onClose} />;
+}
+
+function TicketDetailContent({ booking, onClose }) {
   const printableRef = useRef(null);
   const { currentUser } = useAuth();
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -107,7 +114,8 @@ export default function TicketDetailModal({ booking, onClose }) {
     roomName: booking?.roomName || '',
     showtimeStart: booking?.showtimeStart || null,
     seatLabels: booking?.seatLabels || [],
-    format: '2D Digital'
+    // Định dạng chiếu (2D, IMAX, 4DX...) lấy từ suất chiếu; đơn đặt vé không lưu trường này
+    format: booking?.format || ''
   });
 
   // Tự động sinh QR Code nội bộ bằng thư viện qrcode (offline 100% không bao giờ lỗi)
@@ -132,7 +140,7 @@ export default function TicketDetailModal({ booking, onClose }) {
     const showtimeId = booking?.showtimeId;
     const bookingId = booking?.bookingId;
 
-    if (showtimeId && (!details.movieTitle || !details.showtimeStart || !details.cinemaAddress)) {
+    if (showtimeId && (!details.movieTitle || !details.showtimeStart || !details.cinemaAddress || !details.format)) {
       ApiService.getShowtimeById(showtimeId)
         .then(res => {
           if (!isMounted) return;
@@ -140,12 +148,12 @@ export default function TicketDetailModal({ booking, onClose }) {
           if (s) {
             setDetails(prev => ({
               ...prev,
-              movieTitle: prev.movieTitle || s.movieTitle || s.movie?.title || 'Kung Fu Panda 4',
-              cinemaName: prev.cinemaName || s.roomResponse?.cinemaResponse?.name || 'CGV Crescent Mall',
-              cinemaAddress: prev.cinemaAddress || s.roomResponse?.cinemaResponse?.address || 'Tầng 5, Crescent Mall, Đại Lộ Nguyễn Văn Linh, Tân Phú, Q.7, TP.HCM',
-              roomName: prev.roomName || s.roomResponse?.name || 'Cinema 1',
-              showtimeStart: prev.showtimeStart || s.startTime || '2026-09-23T09:30:00Z',
-              format: s.format || s.roomResponse?.format || '4DX'
+              movieTitle: prev.movieTitle || s.movieTitle || s.movie?.title || '',
+              cinemaName: prev.cinemaName || s.roomResponse?.cinemaResponse?.name || '',
+              cinemaAddress: prev.cinemaAddress || s.roomResponse?.cinemaResponse?.address || '',
+              roomName: prev.roomName || s.roomResponse?.name || '',
+              showtimeStart: prev.showtimeStart || s.startTime || null,
+              format: s.format || s.roomResponse?.format || prev.format
             }));
           }
         })
@@ -178,24 +186,27 @@ export default function TicketDetailModal({ booking, onClose }) {
     return () => { isMounted = false; };
   }, [booking]);
 
-  if (!booking) return null;
-
   const isConfirmed = booking.status === 'CONFIRMED' || booking.status === 'SUCCESS' || booking.status === 'ĐÃ THANH TOÁN';
   const cleanId = String(booking.bookingId || '').replace(/-/g, '').slice(0, 10).toUpperCase();
   const barcodeValue = `CGV-${cleanId}`;
 
-  const finalMovieTitle = details.movieTitle || booking.movieTitle || 'Kung Fu Panda 4';
-  const finalCinemaName = details.cinemaName || booking.cinemaName || 'CGV Crescent Mall';
-  const finalAddress = details.cinemaAddress || 'Tầng 5, Crescent Mall, Đại Lộ Nguyễn Văn Linh, Tân Phú, Q.7, TP.HCM';
-  const finalRoomName = details.roomName || booking.roomName || 'Cinema 1';
-  const finalStartTime = details.showtimeStart || booking.showtimeStart || '2026-09-23T09:30:00Z';
+  // Thiếu dữ liệu thì để trống, không in thông tin mẫu lên vé
+  const finalMovieTitle = details.movieTitle || booking.movieTitle || '—';
+  const finalCinemaName = details.cinemaName || booking.cinemaName || '—';
+  const finalAddress = details.cinemaAddress || '';
+  const finalRoomName = details.roomName || booking.roomName || '—';
+  const finalStartTime = details.showtimeStart || booking.showtimeStart || null;
+  // Tên phòng có thể đã kèm định dạng, VD "Cinema 1 (IMAX)": không ghi lặp
+  const roomFormatSuffix = details.format && !finalRoomName.toUpperCase().includes(String(details.format).toUpperCase())
+    ? ` (${details.format})`
+    : '';
 
   // Khách hàng (TUYỆT ĐỐI KHÔNG HIỂN THỊ EMAIL)
-  const customerName = currentUser?.fullName || currentUser?.name || 'HuyLe';
+  const customerName = currentUser?.fullName || currentUser?.name || currentUser?.username || '—';
   const customerTier = (currentUser?.membershipTier?.code || currentUser?.tier || 'MEMBER').toUpperCase();
 
   // Định dạng ngày giờ suất chiếu chuẩn tiếng Việt
-  let formattedTime = '16:30 - Thứ Tư, 23/09/2026';
+  let formattedTime = '—';
   if (finalStartTime) {
     try {
       const d = new Date(finalStartTime);
@@ -217,8 +228,8 @@ export default function TicketDetailModal({ booking, onClose }) {
   // Danh sách ghế
   const seatList = details.seatLabels && details.seatLabels.length > 0
     ? details.seatLabels
-    : (booking.seatLabels && booking.seatLabels.length > 0 ? booking.seatLabels : ['A5', 'A6']);
-  const seatString = `${seatList.join(', ')} (${seatList.length} ghế)`;
+    : (booking.seatLabels && booking.seatLabels.length > 0 ? booking.seatLabels : []);
+  const seatString = seatList.length > 0 ? `${seatList.join(', ')} (${seatList.length} ghế)` : '—';
 
   const handlePrint = useCallback(() => {
     const ticketElem = document.getElementById('printable-ticket');
@@ -674,7 +685,7 @@ export default function TicketDetailModal({ booking, onClose }) {
 
               <div className="ticket-info-item">
                 <span className="ticket-label"><Film size={13} /> Phòng & Định dạng</span>
-                <span className="ticket-val">{finalRoomName} ({details.format})</span>
+                <span className="ticket-val">{finalRoomName}{roomFormatSuffix}</span>
               </div>
 
               <div className="ticket-info-item">

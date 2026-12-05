@@ -18,7 +18,6 @@ import {
   Phone,
   Calendar,
   MapPin,
-  Camera,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -28,11 +27,13 @@ import {
   Ticket,
   CreditCard,
   ScanLine,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { ApiService } from '../services/api';
 import { updateProfile, changePassword, getMembershipTiers } from '../services/userService';
 import toast from '../services/toastService';
+import { confirmDialog } from '../services/confirmService';
 import TicketDetailModal from '../components/TicketDetailModal';
 import '../styles/profile.css';
 
@@ -87,8 +88,8 @@ function getInitialProfile(currentUser) {
 // Màu thẻ theo hạng của backend (MEMBER/SILVER/GOLD/PLATINUM)
 const TIER_CLASS = { SILVER: 'tier-silver', GOLD: 'tier-vip', PLATINUM: 'tier-vvip' };
 
-export default function ProfilePage() {
-  const { currentUser, tokens, updateUser } = useAuth();
+export default function ProfilePage({ onOpenAuth }) {
+  const { currentUser, tokens, updateUser, isAuthenticated } = useAuth();
   const [tiers, setTiers] = useState([]);
 
   useEffect(() => {
@@ -140,6 +141,10 @@ export default function ProfilePage() {
   const [selectedTicketModal, setSelectedTicketModal] = useState(null);
   const [bookingFilterStatus, setBookingFilterStatus] = useState('CONFIRMED');
   const [paymentAttempts, setPaymentAttempts] = useState({});
+  // Hộp thoại gửi yêu cầu hủy vé (thay cho window.prompt)
+  const [refundTarget, setRefundTarget] = useState(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [refundSubmitting, setRefundSubmitting] = useState(false);
 
   const checkPaymentAttempt = async (bookingId) => {
     try {
@@ -224,7 +229,12 @@ export default function ProfilePage() {
   };
 
   const handleCancelPendingBooking = async (bookingId) => {
-    if (!window.confirm('Bạn có chắc chắn muốn hủy đơn đặt vé này và trả lại ghế?')) return;
+    if (!(await confirmDialog({
+      title: 'Hủy đơn đặt vé',
+      message: 'Bạn có chắc chắn muốn hủy đơn đặt vé này? Ghế sẽ được trả lại cho rạp.',
+      confirmText: 'Hủy đơn',
+      cancelText: 'Giữ đơn',
+    }))) return;
     try {
       if (await checkPaymentAttempt(bookingId) !== 'NONE') {
         toast.warning('Đơn có giao dịch VNPay; cần kiểm tra kết quả trước khi hủy.');
@@ -235,6 +245,36 @@ export default function ProfilePage() {
       fetchBookings();
     } catch (err) {
       toast.error(err.message || 'Không thể hủy đơn đặt vé.');
+    }
+  };
+
+  // Gửi yêu cầu hủy vé đã thanh toán (rạp sẽ duyệt và hoàn tiền qua VNPay, hoặc từ chối)
+  const handleRequestRefund = (booking) => {
+    setRefundTarget(booking);
+    setRefundReason('');
+  };
+
+  const closeRefundDialog = () => {
+    if (!refundSubmitting) setRefundTarget(null);
+  };
+
+  const submitRefundRequest = async (e) => {
+    e.preventDefault();
+    if (!refundTarget) return;
+    if (!refundReason.trim()) {
+      toast.warning('Vui lòng nhập lý do hủy vé.');
+      return;
+    }
+    setRefundSubmitting(true);
+    try {
+      await ApiService.requestRefund(refundTarget.bookingId, refundReason.trim());
+      toast.success('Đã gửi yêu cầu hủy vé. Rạp sẽ xử lý trong thời gian sớm nhất.');
+      setRefundTarget(null);
+      fetchBookings();
+    } catch (err) {
+      toast.error(err.message || 'Không gửi được yêu cầu hủy vé.');
+    } finally {
+      setRefundSubmitting(false);
     }
   };
 
@@ -345,23 +385,35 @@ export default function ProfilePage() {
     : 100;
   const tierClass = TIER_CLASS[currentTier] || '';
 
+  // Chưa đăng nhập hoặc phiên đã hết hạn (AuthContext xóa currentUser/tokens): không dựng hồ sơ rỗng
+  if (!isAuthenticated) {
+    return (
+      <div className="profile-container">
+        <div className="profile-login-required">
+          <Lock size={36} />
+          <h2>Vui lòng đăng nhập</h2>
+          <p>
+            Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn. Đăng nhập lại để xem hồ sơ,
+            vé đã mua và ưu đãi thành viên.
+          </p>
+          <button type="button" className="btn-primary" onClick={() => onOpenAuth?.('login')}>
+            Đăng nhập
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="profile-container">
       {/* ── Banner Header Hồ Sơ ── */}
       <section className="profile-hero">
         <div className="profile-hero-left">
           <div className="profile-avatar-wrap">
+            {/* Backend chưa lưu ảnh đại diện nên chỉ hiện chữ cái đầu, không có nút đổi ảnh */}
             <div className="profile-avatar">
               <span>{avatarLetter}</span>
             </div>
-            <button
-              type="button"
-              className="profile-avatar-badge"
-              title="Đổi ảnh đại diện"
-              onClick={() => toast.info('Chức năng tải ảnh đại diện sẽ sớm được tích hợp!')}
-            >
-              <Camera size={14} />
-            </button>
           </div>
 
           <div className="profile-hero-info">
@@ -767,6 +819,10 @@ export default function ProfilePage() {
                         ? '⏳ CHỜ THANH TOÁN'
                         : isCancelled
                         ? '✕ ĐÃ HỦY'
+                        : b.status === 'REFUNDED'
+                        ? '↺ ĐÃ HOÀN TIỀN'
+                        : b.status === 'USED'
+                        ? '✓ ĐÃ SỬ DỤNG'
                         : '✕ HẾT HẠN';
 
                       return (
@@ -859,6 +915,33 @@ export default function ProfilePage() {
                               >
                                 <ScanLine size={16} /> Xem vé & Mã vạch soát vé
                               </button>
+                            )}
+
+                            {isConfirmed && b.refundRequestStatus === 'PENDING' && (
+                              <span role="status" style={{ fontSize: '0.82rem', color: '#fbbf24' }}>
+                                Đã gửi yêu cầu hủy vé • Đang chờ rạp xử lý
+                              </span>
+                            )}
+                            {isConfirmed && b.refundRequestStatus === 'REJECTED' && (
+                              <span role="status" style={{ fontSize: '0.82rem', color: '#f87171' }}>
+                                Yêu cầu hủy bị từ chối{b.refundRequestNote ? `: ${b.refundRequestNote}` : ''}
+                              </span>
+                            )}
+                            {isConfirmed && b.refundRequestStatus !== 'PENDING'
+                              && (!b.showtimeStart || Date.parse(b.showtimeStart) > Date.now()) && (
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                onClick={() => handleRequestRefund(b)}
+                                style={{ padding: '7px 14px', fontSize: '0.82rem', color: '#f87171' }}
+                              >
+                                {b.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu hủy' : 'Yêu cầu hủy vé'}
+                              </button>
+                            )}
+                            {b.status === 'REFUNDED' && (
+                              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                                Đã hoàn tiền{b.refundRequestStatus === 'APPROVED' ? ' theo yêu cầu hủy vé của bạn' : ''}
+                              </span>
                             )}
 
                               {isPending && (
@@ -1041,6 +1124,63 @@ export default function ProfilePage() {
           )}
         </main>
       </div>
+
+      {/* Hộp thoại gửi yêu cầu hủy vé */}
+      {refundTarget && (
+        <div className="modal-backdrop" onClick={closeRefundDialog}>
+          <div
+            className="auth-modal-box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="refund-dialog-title"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 460 }}
+          >
+            <button type="button" onClick={closeRefundDialog} className="modal-close-btn" aria-label="Đóng">
+              <X size={20} />
+            </button>
+            <h3 id="refund-dialog-title" style={{ margin: '0 0 6px', color: '#fff', fontSize: '1.15rem' }}>
+              {refundTarget.refundRequestStatus === 'REJECTED' ? 'Gửi lại yêu cầu hủy vé' : 'Yêu cầu hủy vé'}
+            </h3>
+            <p style={{ margin: '0 0 14px', color: 'var(--text-muted)', fontSize: '0.86rem', lineHeight: 1.5 }}>
+              {refundTarget.movieTitle ? <strong style={{ color: '#fff' }}>{refundTarget.movieTitle}</strong> : 'Vé'}
+              {refundTarget.seatLabels?.length ? ` • Ghế ${refundTarget.seatLabels.join(', ')}` : ''}
+              <br />
+              Rạp sẽ xem xét và hoàn tiền qua VNPay nếu yêu cầu được duyệt.
+            </p>
+            {refundTarget.refundRequestStatus === 'REJECTED' && refundTarget.refundRequestNote && (
+              <p role="note" style={{ margin: '0 0 14px', color: '#f87171', fontSize: '0.84rem' }}>
+                Lần trước bị từ chối: {refundTarget.refundRequestNote}
+              </p>
+            )}
+            <form onSubmit={submitRefundRequest}>
+              <label className="auth-label" htmlFor="refund-reason">Lý do hủy vé</label>
+              <textarea
+                id="refund-reason"
+                className="auth-input"
+                rows={4}
+                maxLength={500}
+                placeholder="Ví dụ: Tôi có việc đột xuất, không thể đến xem phim"
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+                disabled={refundSubmitting}
+                autoFocus
+                style={{ resize: 'vertical', fontFamily: 'inherit' }}
+              />
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
+                <button type="button" className="btn-secondary" onClick={closeRefundDialog} disabled={refundSubmitting}
+                  style={{ padding: '8px 16px', fontSize: '0.86rem' }}>
+                  Đóng
+                </button>
+                <button type="submit" className="btn-primary" disabled={refundSubmitting || !refundReason.trim()}
+                  style={{ padding: '8px 18px', fontSize: '0.86rem' }}>
+                  {refundSubmitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Ticket Detail Modal with Barcode & Print Receipt */}
       {selectedTicketModal && (

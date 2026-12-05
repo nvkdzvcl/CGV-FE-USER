@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Film, Flame, RotateCcw, X, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import MovieCard from '../components/MovieCard';
-import { MOVIES, CINEMAS } from '../data/mockData';
+import { MOVIES } from '../data/mockData';
 import { ApiService } from '../services/api';
 
 const ALL_GENRES = [
@@ -340,12 +340,7 @@ export default function MoviesPage({ onOpenBooking }) {
                   <MovieCard
                     key={movie.id}
                     movie={movie}
-                    onBookTicket={(m) => onOpenBooking({
-                      movie: m,
-                      cinema: CINEMAS[0],
-                      date: 'Hôm nay',
-                      timeSlot: '19:30'
-                    })}
+                    onBookTicket={(m) => onOpenBooking({ movie: m })}
                   />
                 ))}
               </div>

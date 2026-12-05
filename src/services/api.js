@@ -138,7 +138,7 @@ async function request(path, options = {}, fallbackData = null) {
       } else {
         // Không có refresh token, xóa session lỗi thời và nếu là public endpoint thì retry không có auth header
         clearSession();
-        window.dispatchEvent(new CustomEvent('cgv_session_expired'));
+        window.dispatchEvent(new CustomEvent('cgv_session_expired', { detail: { hadSession: Boolean(tokens?.accessToken) } }));
         if (path.includes('/catalogs/') || path.includes('/marketings/')) {
           res = await doFetch(path, options, null);
         }
@@ -285,16 +285,36 @@ export const ApiService = {
   // 3. CATALOG: SHOWTIMES, SEATS & SEAT TYPES
   // ─────────────────────────────────────────────
 
+  /**
+   * Suất chiếu theo phim/rạp/ngày. Mặc định chỉ lấy từ hôm nay (giờ VN), sắp theo ngày và giờ chiếu,
+   * và tải đủ mọi trang: trước đây chỉ lấy 50 suất đầu (gồm cả suất đã qua) nên mất các suất về sau.
+   * @param {{ movieId?: string, cinemaId?: string, date?: string, includePast?: boolean }} filter
+   */
   getShowtimes: async (filter = {}) => {
+    const PAGE_SIZE = 100;
+    const MAX_PAGES = 10;
     const params = new URLSearchParams();
     if (filter.movieId) params.append('movieId', filter.movieId);
     if (filter.cinemaId) params.append('cinemaId', filter.cinemaId);
-    if (filter.date) params.append('date', filter.date);
-    params.append('page', '0');
-    params.append('size', '50');
+    if (filter.date) {
+      params.append('showDate', filter.date); // backend nhận showDate, không phải date
+    } else if (!filter.includePast) {
+      params.append('showDateFrom', new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()));
+    }
+    params.append('sort', 'showDate,asc');
+    params.append('sort', 'startTime,asc');
+    params.append('size', String(PAGE_SIZE));
 
-    const data = await request(`/api/v1/catalogs/showtimes?${params.toString()}`, {}, []);
-    return Array.isArray(data) ? data : (data?.data || []);
+    const all = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      params.set('page', String(page));
+      const data = await request(`/api/v1/catalogs/showtimes?${params.toString()}`, {}, []);
+      const list = Array.isArray(data) ? data : (data?.data || []);
+      all.push(...list);
+      const totalPages = Array.isArray(data) ? 1 : (data?.totalPages || 1);
+      if (page + 1 >= totalPages || list.length === 0) break;
+    }
+    return all;
   },
 
   getShowtimeById: async (showtimeId) => {
@@ -484,6 +504,14 @@ export const ApiService = {
 
   getMyPendingBooking: async (showtimeId) => {
     return await request(`/api/v1/bookings/my-pending?showtimeId=${encodeURIComponent(showtimeId)}`);
+  },
+
+  /** Gửi yêu cầu hủy vé đã thanh toán; rạp duyệt (hoàn tiền) hoặc từ chối. */
+  requestRefund: async (bookingId, reason) => {
+    return await request(`/api/v1/bookings/${bookingId}/refund-request`, {
+      method: 'POST',
+      body: JSON.stringify({ reason })
+    });
   },
 
   cancelBooking: async (bookingId) => {

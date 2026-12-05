@@ -111,10 +111,14 @@ export default function HomePage({ onOpenBooking }) {
 
         <div className="hero-content">
           <div className="hero-badge" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="movie-status-pill status-now-showing">
-              <span className="status-live-dot" />
-              Phim đang chiếu
-            </span>
+            {currentHero.showingStatus === "COMING_SOON" ? (
+              <span className="movie-status-pill status-coming-soon">Phim sắp chiếu</span>
+            ) : currentHero.showingStatus === "NOW_SHOWING" ? (
+              <span className="movie-status-pill status-now-showing">
+                <span className="status-live-dot" />
+                Phim đang chiếu
+              </span>
+            ) : null}
             {currentHero.ageRating && (
               <span
                 className={`movie-age-badge age-${currentHero.ageRating.toLowerCase()}`}
@@ -140,10 +144,18 @@ export default function HomePage({ onOpenBooking }) {
           </div>
 
           <div className="hero-actions">
-            <button className="btn-primary btn-hero-book" onClick={handleHeroBook}>
-              <Ticket size={16} />
-              Đặt vé ngay
-            </button>
+            {currentHero.showingStatus === "COMING_SOON" ? (
+              // Phim sắp chiếu chưa có suất để đặt: không mở hộp đặt vé rỗng
+              <button className="btn-primary btn-hero-book" type="button" disabled style={{ opacity: 0.75, cursor: "default" }}>
+                <Clock size={16} />
+                Sắp khởi chiếu
+              </button>
+            ) : (
+              <button className="btn-primary btn-hero-book" onClick={handleHeroBook}>
+                <Ticket size={16} />
+                Đặt vé ngay
+              </button>
+            )}
             <Link to={`/movies/${currentHero.id}`} className="btn-secondary btn-hero-detail" style={{ textDecoration: "none" }}>
               <Info size={16} />
               Chi tiết phim

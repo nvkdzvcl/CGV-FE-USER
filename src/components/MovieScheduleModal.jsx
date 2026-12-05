@@ -4,6 +4,7 @@ import { ApiService } from '../services/api';
 import { realtime, REALTIME_EVENTS } from '../services/realtimeService';
 import CgvAuraLoader from './CgvAuraLoader';
 import '../styles/schedule-modal.css';
+import toast from '../services/toastService';
 
 // 14 ngày tới bắt đầu từ ngày hiện tại
 function generateDates() {
@@ -224,7 +225,7 @@ export default function MovieScheduleModal({ movie, onClose, onSelectShowtime })
     }
 
     if (!navigator.geolocation) {
-      alert('Trình duyệt của bạn không hỗ trợ định vị GPS.');
+      toast.warning('Trình duyệt của bạn không hỗ trợ định vị GPS.');
       return;
     }
 
