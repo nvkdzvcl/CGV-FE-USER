@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Gift, Copy, Check, Flame, Tag, Clock, AlertCircle } from 'lucide-react';
+import { Gift, Copy, Check, Flame, Tag, Clock, AlertCircle, Ticket } from 'lucide-react';
 import { PROMOTIONS, VOUCHERS } from '../data/mockData';
 import { ApiService } from '../services/api';
 
+// Nhóm lọc dựa trên các trường API thật trả về (discountType, applicableTier)
 const CATEGORIES = [
-  { id: 'ALL', label: 'Tất cả ưu đãi' },
-  { id: 'Combo', label: 'Combo' },
-  { id: 'Vé xem phim', label: 'Vé xem phim' },
-  { id: 'Thành viên', label: 'Thành viên' },
-  { id: 'Giảm giá', label: 'Giảm giá' },
+  { id: 'ALL', label: 'Tất cả ưu đãi', match: () => true },
+  { id: 'PERCENT', label: 'Giảm theo %', match: p => p.discountType === 'PERCENT' || p.discountType === 'PERCENTAGE' },
+  { id: 'FIXED', label: 'Giảm tiền trực tiếp', match: p => p.discountType === 'FIXED' || p.discountType === 'AMOUNT' },
+  { id: 'MEMBER', label: 'Dành cho hạng thành viên', match: p => Boolean(p.applicableTier) && p.applicableTier !== 'ALL' },
 ];
 
 function formatVnd(num) {
@@ -36,6 +36,28 @@ function getDiscountLabel(promo) {
 
 const USE_MOCK = import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true';
 
+// API khuyến mãi không có ảnh: mỗi thẻ dùng một nền màu cố định theo mã/ID để các thẻ phân biệt được.
+const PROMO_THEMES = [
+  'linear-gradient(135deg, #e71a0f 0%, #6d0a05 100%)',
+  'linear-gradient(135deg, #f59e0b 0%, #92400e 100%)',
+  'linear-gradient(135deg, #8b5cf6 0%, #3b0764 100%)',
+  'linear-gradient(135deg, #0ea5e9 0%, #0c4a6e 100%)',
+  'linear-gradient(135deg, #10b981 0%, #064e3b 100%)',
+  'linear-gradient(135deg, #ec4899 0%, #701a3d 100%)',
+];
+
+function promoTheme(promo, idx) {
+  const key = String(promo.code || promo.id || idx);
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return PROMO_THEMES[hash % PROMO_THEMES.length];
+}
+
+function tierLabel(tier) {
+  if (!tier || tier === 'ALL') return 'Mọi thành viên';
+  return `Hạng ${tier}`;
+}
+
 export default function PromotionsPage() {
   const [copiedCode, setCopiedCode] = useState(null);
   const [activeCategory, setActiveCategory] = useState('ALL');
@@ -43,6 +65,7 @@ export default function PromotionsPage() {
   const [promotions, setPromotions] = useState(USE_MOCK ? PROMOTIONS : []);
   const [vouchers, setVouchers] = useState(USE_MOCK ? VOUCHERS : []);
   const [isLoading, setIsLoading] = useState(true);
+  const [brokenImages, setBrokenImages] = useState(() => new Set());
 
   useEffect(() => {
     setIsLoading(true);
@@ -66,9 +89,8 @@ export default function PromotionsPage() {
 
   // Promo cards for grid (banner-style promotions)
   const filteredPromos = useMemo(() => {
-    const list = activeCategory === 'ALL'
-      ? promotions
-      : promotions.filter(p => p.category === activeCategory || p.type === activeCategory);
+    const category = CATEGORIES.find(c => c.id === activeCategory) || CATEGORIES[0];
+    const list = promotions.filter(category.match);
     return list.slice(0, 12); // Max 12 cards
   }, [promotions, activeCategory]);
 
@@ -150,20 +172,41 @@ export default function PromotionsPage() {
             </div>
           </div>
 
+          {!isLoading && filteredPromos.length === 0 && (
+            <div style={{ padding: '32px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
+              <AlertCircle size={22} style={{ marginBottom: 8 }} />
+              <div>Hiện chưa có ưu đãi nào trong nhóm này.</div>
+            </div>
+          )}
+
           <div className="promo-grid">
             {filteredPromos.map((p, idx) => {
               const discLabel = getDiscountLabel(p);
-              const imgSrc = p.image || p.bannerUrl || `https://images.unsplash.com/photo-148${idx + 1}549914827-2ee91cede3ba?w=600&q=80`;
+              const cardKey = p.id || p.code || idx;
+              const imgSrc = p.image || p.bannerUrl || p.imageUrl;
+              const hasImage = Boolean(imgSrc) && !brokenImages.has(cardKey);
               return (
-                <div key={p.id || idx} className="promo-card">
-                  <img
-                    src={imgSrc}
-                    alt={p.name || p.title}
-                    className="promo-card-img"
-                    onError={e => { e.target.src = 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=600&q=80'; }}
-                  />
+                <div key={cardKey} className="promo-card">
+                  {hasImage ? (
+                    <img
+                      src={imgSrc}
+                      alt={p.name || p.title}
+                      className="promo-card-img"
+                      onError={() => setBrokenImages(prev => new Set(prev).add(cardKey))}
+                    />
+                  ) : (
+                    <div className="promo-card-img promo-card-visual" style={{ background: promoTheme(p, idx) }} aria-hidden="true">
+                      <Ticket className="promo-card-visual-icon" size={88} />
+                      <span className="promo-card-visual-value">{discLabel || 'Ưu đãi'}</span>
+                      <span className="promo-card-visual-meta">
+                        {tierLabel(p.applicableTier)}
+                        {Number(p.minOrderValue) > 0 ? ` • Đơn từ ${formatVnd(p.minOrderValue)}` : ''}
+                      </span>
+                    </div>
+                  )}
                   <div className="promo-card-body">
-                    {discLabel && (
+                    {/* Không có ảnh thì mức giảm đã nằm trên phần hình */}
+                    {discLabel && hasImage && (
                       <div style={{ marginBottom: 8 }}>
                         <span className="badge-tag" style={{ background: 'rgba(231,26,15,0.2)', color: '#ff4d5a', border: '1px solid rgba(231,26,15,0.4)' }}>
                           {discLabel}
@@ -178,21 +221,14 @@ export default function PromotionsPage() {
                         <Clock size={12} />
                         Hạn: {formatExpiry(p.endDate || p.validTo)}
                       </span>
-                      {p.code ? (
+                      {/* Chỉ ưu đãi có mã mới áp dụng được khi đặt vé; không có chức năng "lưu vào ví" */}
+                      {p.code && (
                         <button
                           className="btn-copy-code"
                           onClick={() => handleCopy(p.code)}
                           title={`Sao chép mã ${p.code}`}
                         >
                           {copiedCode === p.code ? <><Check size={13} /> Đã chép</> : <><Copy size={13} /> {p.code}</>}
-                        </button>
-                      ) : (
-                        <button
-                          className="badge-tag"
-                          style={{ padding: '5px 10px', cursor: 'pointer' }}
-                          onClick={() => alert(`Ưu đãi "${p.name || p.title}" đã được lưu vào ví thành viên!`)}
-                        >
-                          Lấy ưu đãi
                         </button>
                       )}
                     </div>
