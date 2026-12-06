@@ -772,11 +772,19 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
       if (booking.status !== 'PAYMENT_PENDING' || !booking.paymentDeadline || Date.parse(booking.paymentDeadline) <= Date.now()) {
         throw new Error('Đơn trước đã hết hạn hoặc không còn chờ thanh toán. Kiểm tra trạng thái giao dịch, không đặt lại cùng ghế.');
       }
+      let attempt = 'NONE';
       try {
-        await ApiService.getPaymentStatus(booking.bookingId);
-        throw new Error('Đơn đã có giao dịch VNPay. Vui lòng kiểm tra kết quả trong lịch sử vé hoặc liên hệ hỗ trợ.');
+        attempt = (await ApiService.getPaymentStatus(booking.bookingId))?.status || 'UNKNOWN';
       } catch (error) {
         if (error.status !== 404) throw error;
+      }
+      // Giao dịch VNPay còn PENDING (khách bỏ dở trang VNPay): backend trả lại đúng link cũ, cùng vnp_TxnRef,
+      // nên VNPay không thể thu tiền lần hai. Các trạng thái khác cần kiểm tra kết quả trước.
+      if (attempt === 'SUCCESS') {
+        throw new Error('Đơn đã được thanh toán. Vé sẽ hiện trong "Vé của tôi" sau ít phút.');
+      }
+      if (attempt !== 'NONE' && attempt !== 'PENDING') {
+        throw new Error('Đơn đã có giao dịch VNPay cần kiểm tra. Vui lòng xem "Vé của tôi" hoặc liên hệ hỗ trợ.');
       }
       const url = await ApiService.createVnpayPaymentUrl(booking.bookingId, booking.finalAmount);
       if (!url?.startsWith('http')) throw new Error('Không lấy được đường dẫn thanh toán.');

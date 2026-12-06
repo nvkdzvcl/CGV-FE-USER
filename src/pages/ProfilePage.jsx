@@ -248,8 +248,14 @@ export default function ProfilePage({ onOpenAuth }) {
   const handlePayPendingBooking = async (booking) => {
     try {
       const attempt = await checkPaymentAttempt(booking.bookingId);
-      if (attempt !== 'NONE') {
-        toast.warning('Đơn đã có giao dịch VNPay. Vui lòng kiểm tra kết quả hoặc liên hệ hỗ trợ trước khi thanh toán lại.');
+      if (attempt === 'SUCCESS') {
+        toast.info('Đơn đã được thanh toán. Vé sẽ hiện trong danh sách sau ít phút.');
+        fetchBookings();
+        return;
+      }
+      // PENDING = khách bỏ dở trang VNPay: backend trả lại đúng link cũ (cùng vnp_TxnRef), không tạo giao dịch thứ hai
+      if (attempt !== 'NONE' && attempt !== 'PENDING') {
+        toast.warning('Đơn đã có giao dịch VNPay cần kiểm tra. Vui lòng liên hệ hỗ trợ trước khi thanh toán lại.');
         return;
       }
       if (!booking.paymentDeadline || Date.parse(booking.paymentDeadline) <= Date.now()) {
@@ -748,7 +754,9 @@ export default function ProfilePage({ onOpenAuth }) {
                     const attempt = paymentAttempts[b.bookingId];
                     const st = BOOKING_STATUS[b.status] || { label: b.status, tone: 'muted', icon: Clock };
                     const StatusIcon = st.icon;
-                    const canPay = isPending && attempt === 'NONE' && b.paymentDeadline && Date.parse(b.paymentDeadline) > Date.now();
+                    const beforeDeadline = Boolean(b.paymentDeadline) && Date.parse(b.paymentDeadline) > Date.now();
+                    // PENDING trước hạn = khách bỏ dở trang VNPay: cho mở lại đúng giao dịch đó
+                    const canPay = isPending && beforeDeadline && (attempt === 'NONE' || attempt === 'PENDING');
                     const canRefund = isConfirmed && b.refundRequestStatus !== 'PENDING'
                       && (!b.showtimeStart || Date.parse(b.showtimeStart) > Date.now());
                     const seats = b.seatLabels?.length ? b.seatLabels : [];
@@ -794,10 +802,13 @@ export default function ProfilePage({ onOpenAuth }) {
                                 <span className="pf-muted">Đã hoàn tiền{b.refundRequestStatus === 'APPROVED' ? ' theo yêu cầu huỷ vé của bạn' : ''}</span>
                               )}
                               {b.status === 'CANCELLED' && <span className="pf-muted">Đơn đã huỷ · ghế đã được trả lại</span>}
-                              {isPending && attempt === 'NONE' && b.paymentDeadline && Date.parse(b.paymentDeadline) > Date.now() && (
+                              {canPay && attempt === 'NONE' && (
                                 <span className="pf-note-warn">Thanh toán trước {formatClock(b.paymentDeadline)} để giữ ghế</span>
                               )}
-                              {isPending && attempt && attempt !== 'NONE' && (
+                              {canPay && attempt === 'PENDING' && (
+                                <span className="pf-note-warn">Bạn chưa hoàn tất thanh toán VNPay · tiếp tục trước {formatClock(b.paymentDeadline)} để giữ ghế</span>
+                              )}
+                              {isPending && !canPay && attempt && attempt !== 'NONE' && (
                                 <span role="status" className="pf-note-warn">
                                   {attempt === 'PENDING' ? 'Đang chờ xác minh giao dịch VNPay' : 'Cần kiểm tra kết quả giao dịch trước khi thao tác tiếp'}
                                 </span>
@@ -825,7 +836,7 @@ export default function ProfilePage({ onOpenAuth }) {
                             )}
                             {canPay && (
                               <button type="button" className="pf-btn pf-btn-red pf-btn-sm" onClick={() => handlePayPendingBooking(b)}>
-                                <CreditCard size={15} /> Thanh toán ngay
+                                <CreditCard size={15} /> {attempt === 'PENDING' ? 'Tiếp tục thanh toán' : 'Thanh toán ngay'}
                               </button>
                             )}
                             {isPending && attempt === 'NONE' && (
@@ -833,7 +844,7 @@ export default function ProfilePage({ onOpenAuth }) {
                                 Huỷ đơn
                               </button>
                             )}
-                            {isPending && attempt && attempt !== 'NONE' && (
+                            {isPending && !canPay && attempt && attempt !== 'NONE' && (
                               <button type="button" className="pf-btn pf-btn-ghost pf-btn-sm" onClick={fetchBookings}>
                                 Kiểm tra lại
                               </button>
