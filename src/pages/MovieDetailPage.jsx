@@ -324,7 +324,7 @@ export default function MovieDetailPage({ onOpenBooking }) {
                 )}
               </div>
 
-              <h1 className="md-title">{movie.title}</h1>
+              <h1 className="md-title cine-title">{movie.title}</h1>
               {(movie.originalTitle || releaseYear) && (
                 <p className="md-original">
                   {[movie.originalTitle, releaseYear].filter(Boolean).join(" · ")}

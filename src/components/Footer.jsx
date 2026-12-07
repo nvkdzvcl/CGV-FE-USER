@@ -1,5 +1,5 @@
 import React from 'react';
-import { Film, Shield, Phone, Mail, MapPin } from 'lucide-react';
+import { Shield, Phone, Mail, MapPin } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -8,10 +8,7 @@ export default function Footer() {
         <div className="footer-grid">
           <div className="footer-col">
             <div className="navbar-brand" style={{ marginBottom: 14 }}>
-              <div className="brand-icon">
-                <Film size={20} />
-              </div>
-              <span>CGV</span>
+              <span className="brand-logo" style={{ fontSize: '2.2rem' }}>CGV</span>
             </div>
             <p>
               Hệ thống rạp chiếu phim kỹ thuật số tiêu chuẩn quốc tế. Mang đến trải nghiệm điện ảnh chân thực, màn chiếu khổng lồ IMAX, âm thanh vòm Dolby Atmos và hệ sinh thái ưu đãi độc quyền.
@@ -57,7 +54,6 @@ export default function Footer() {
 
         <div className="footer-bottom">
           <span>&copy; 2026 CGV Enterprise. Nền tảng đặt vé Microservices chuẩn CGV.</span>
-          <span>Đồ án môn học Các Công nghệ Lập trình Hiện đại</span>
         </div>
       </div>
     </footer>

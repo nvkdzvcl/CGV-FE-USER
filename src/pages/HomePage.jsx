@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, ChevronLeft, Clock, Gift, ArrowRight } from "lucide-react";
 import TrailerModal from "../components/TrailerModal";
@@ -17,7 +17,8 @@ export default function HomePage({ onOpenBooking }) {
   const [allMovies, setAllMovies] = useState(import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true' ? MOVIES : []);
   const [moviesError, setMoviesError] = useState(false);
   const [heroIdx, setHeroIdx] = useState(0);
-  const [heroTrailerOpen, setHeroTrailerOpen] = useState(false);
+  // Lưu phim của trailer đang mở (không dùng slide hiện tại) để video không đổi khi carousel chạy
+  const [heroTrailer, setHeroTrailer] = useState(null);
   const [spotTrailer, setSpotTrailer] = useState(null);
 
   const loadMovies = () => {
@@ -63,18 +64,16 @@ export default function HomePage({ onOpenBooking }) {
     ? [...featuredMovies, ...nowShowing.filter(m => !m.isFeatured)].slice(0, 5)
     : nowShowing.slice(0, 5);
 
-  const autoPlayRef = useRef(null);
-
+  // Tự chuyển slide sau 5 giây; đếm lại từ đầu mỗi lần đổi slide (kể cả bấm mũi tên/chấm)
+  // và tạm dừng khi đang xem trailer.
+  const trailerOpen = Boolean(heroTrailer || spotTrailer);
   useEffect(() => {
-    if (heroMovies.length === 0) return;
-    autoPlayRef.current = setInterval(() => {
+    if (heroMovies.length < 2 || trailerOpen) return;
+    const timer = setTimeout(() => {
       setHeroIdx((prev) => (prev + 1) % heroMovies.length);
     }, 5000);
-
-    return () => {
-      if (autoPlayRef.current) clearInterval(autoPlayRef.current);
-    };
-  }, [heroMovies.length]);
+    return () => clearTimeout(timer);
+  }, [heroIdx, heroMovies.length, trailerOpen]);
 
   const handlePrevSlide = () => {
     if (heroMovies.length === 0) return;
@@ -118,7 +117,7 @@ export default function HomePage({ onOpenBooking }) {
 
           <div className="hp-hero-inner">
             <div className="hp-hero-content">
-              <Link to={`/movies/${currentHero.id}`} className="hp-hero-title">{currentHero.title}</Link>
+              <Link to={`/movies/${currentHero.id}`} className="hp-hero-title cine-title">{currentHero.title}</Link>
               <div className="hp-hero-meta">
                 {currentHero.ageRating && <span className="hp-age">{currentHero.ageRating}</span>}
                 {heroDuration && <span>{heroDuration} phút</span>}
@@ -141,7 +140,7 @@ export default function HomePage({ onOpenBooking }) {
                   </button>
                 )}
                 {currentHero.trailerYoutubeUrl ? (
-                  <button type="button" className="hp-btn hp-btn-ghost" onClick={() => setHeroTrailerOpen(true)}>
+                  <button type="button" className="hp-btn hp-btn-ghost" onClick={() => setHeroTrailer(currentHero)}>
                     Xem trailer
                   </button>
                 ) : (
@@ -273,10 +272,10 @@ export default function HomePage({ onOpenBooking }) {
       </section>
 
       <TrailerModal
-        isOpen={heroTrailerOpen}
-        onClose={() => setHeroTrailerOpen(false)}
-        trailerUrl={currentHero.trailerYoutubeUrl}
-        title={currentHero.title}
+        isOpen={!!heroTrailer}
+        onClose={() => setHeroTrailer(null)}
+        trailerUrl={heroTrailer?.trailerYoutubeUrl}
+        title={heroTrailer?.title}
       />
       <TrailerModal
         isOpen={!!spotTrailer}

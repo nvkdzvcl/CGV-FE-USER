@@ -280,3 +280,39 @@ button {
 ::view-transition-new(root) {
   animation-duration: 0.35s;
 }
+
+/* Tiêu đề kiểu poster điện ảnh (hero trang chủ, trang chi tiết phim): nghiêng đậm, ánh bạc kim loại,
+   viền đỏ và khối nổi nhẹ. Be Vietnam Pro có italic thật và dấu tiếng Việt chồng (Ữ, Ộ, Ẫ) chuẩn.
+   Đặt --cine-lh bằng line-height mong muốn để dải ánh kim lặp đúng theo từng dòng. */
+.cine-title {
+  --cine-lh: 1.16;
+  margin-top: 0;
+  margin-bottom: 0;
+  color: #fff;
+  font-family: 'Be Vietnam Pro', 'Outfit', sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.005em;
+  line-height: var(--cine-lh);
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .cine-title {
+    /* Chừa chỗ cho dấu phía trên và phần chữ nghiêng tràn phải: ngoài vùng nền thì chữ sẽ trong suốt */
+    padding: 0.14em 0.2em 0.06em 0;
+    margin-top: -0.14em;
+    margin-bottom: -0.06em;
+    color: transparent;
+    background-image: linear-gradient(180deg,
+      #ffffff 0%, #f4f4f6 30%, #c3c6cf 50%, #8d919c 56%, #dfe1e6 72%, #ffffff 100%);
+    background-size: 100% calc(var(--cine-lh) * 1em);
+    background-position: 0 0.14em;
+    background-repeat: repeat-y;
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter:
+      drop-shadow(0.7px 0 0 #e11d48) drop-shadow(-0.7px 0 0 #e11d48)
+      drop-shadow(0 0.7px 0 #e11d48) drop-shadow(0 -0.7px 0 #e11d48)
+      drop-shadow(2px 2px 0 #7f1028)
+      drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  }
+}

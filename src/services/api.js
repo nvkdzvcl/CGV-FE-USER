@@ -228,7 +228,7 @@ export const ApiService = {
 
   getCinemas: async (regionId = null) => {
     const data = await request(
-      '/api/v1/catalogs/cinemas?page=0&size=50',
+      '/api/v1/catalogs/cinemas?page=0&size=200',
       { cacheTtl: 60000 },
       CINEMAS
     );
@@ -238,7 +238,7 @@ export const ApiService = {
   },
 
   getRegions: async () => {
-    const data = await request('/api/v1/catalogs/regions', { cacheTtl: 120000 }, REGIONS);
+    const data = await request('/api/v1/catalogs/regions?page=0&size=100', { cacheTtl: 120000 }, REGIONS);
     return Array.isArray(data) ? data : (data?.data || REGIONS);
   },
 
