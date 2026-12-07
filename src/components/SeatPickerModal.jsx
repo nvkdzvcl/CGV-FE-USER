@@ -954,7 +954,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
     let content = null;
     if (status === 'booked') content = <X size={14} strokeWidth={1.6} />;
     else if (status === 'maintenance') content = <Lock size={12} />;
-    else if (isSelected || s.type !== 'normal') content = id;
+    else if (status !== 'holding') content = id;
     return (
       <button
         key={id}

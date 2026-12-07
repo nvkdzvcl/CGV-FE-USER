@@ -46,8 +46,16 @@ export default function Footer() {
           <div className="footer-col">
             <h4>Dịch vụ Doanh nghiệp</h4>
             <ul>
-              <li><a href="mailto:business@cgv.vn">✉️ business@cgv.vn</a></li>
-              <li><a href="tel:19006017">📞 1900 6017 (nhánh 2)</a></li>
+              <li>
+                <a href="mailto:business@cgv.vn" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <Mail size={16} aria-hidden="true" /> business@cgv.vn
+                </a>
+              </li>
+              <li>
+                <a href="tel:19006017" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <Phone size={16} aria-hidden="true" /> 1900 6017 (nhánh 2)
+                </a>
+              </li>
             </ul>
           </div>
         </div>
