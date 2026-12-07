@@ -52,7 +52,7 @@
   justify-content: center;
   background: linear-gradient(140deg, #e11d48, #7f1d3a);
   color: #fff;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 2rem;
   font-weight: 800;
   box-shadow: 0 0 0 3px #121218, 0 0 0 5px var(--tier);
@@ -270,7 +270,7 @@
 }
 .pf-tier-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .pf-tier-caption { display: block; margin-bottom: 4px; color: #a1a1aa; font-size: 0.78rem; font-weight: 600; }
-.pf-tier-name { display: inline-flex; align-items: center; gap: 8px; color: var(--tier); font-family: 'Outfit', sans-serif; font-size: 1.8rem; font-weight: 800; }
+.pf-tier-name { display: inline-flex; align-items: center; gap: 8px; color: var(--tier); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.8rem; font-weight: 800; }
 .pf-tier-spend { text-align: right; }
 .pf-tier-spend strong { color: #fff; font-size: 1.3rem; font-weight: 800; }
 

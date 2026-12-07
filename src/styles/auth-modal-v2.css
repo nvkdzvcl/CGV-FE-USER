@@ -62,7 +62,7 @@
 .au-side-title {
   margin: 0 0 20px;
   color: #fff;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 1.6rem;
   font-weight: 800;
   line-height: 1.2;
@@ -103,7 +103,7 @@
 
 .au-head { margin-bottom: 20px; padding-right: 28px; }
 .au-logo-sm { display: none; font-size: 1.5rem; }
-.au-title { margin: 0; color: #fff; font-family: 'Outfit', sans-serif; font-size: 1.65rem; font-weight: 800; line-height: 1.2; }
+.au-title { margin: 0; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.65rem; font-weight: 800; line-height: 1.2; }
 .au-sub { margin: 6px 0 0; color: #a1a1aa; font-size: 0.88rem; line-height: 1.5; }
 
 /* Tabs dạng segmented */
