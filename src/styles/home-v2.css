@@ -47,16 +47,13 @@
 .hp-hero-content { max-width: 560px; }
 
 .hp-hero-title {
+  --cine-lh: 1.12;
   display: block;
-  margin-bottom: 14px;
-  color: #fff;
-  font-family: 'Outfit', sans-serif;
   font-size: clamp(2rem, 4vw, 3.4rem);
-  font-weight: 800;
-  line-height: 1.05;
   text-transform: uppercase;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
 }
+/* .cine-title kéo margin âm để bù phần đệm cho dấu; cộng lại khoảng cách với dòng thông tin bên dưới */
+.hp-hero-title.cine-title { margin-bottom: calc(14px - 0.06em); }
 
 .hp-hero-meta { display: flex; align-items: center; gap: 12px; color: #f4f4f5; font-size: 0.95rem; }
 

@@ -118,7 +118,7 @@ export default function HomePage({ onOpenBooking }) {
 
           <div className="hp-hero-inner">
             <div className="hp-hero-content">
-              <Link to={`/movies/${currentHero.id}`} className="hp-hero-title">{currentHero.title}</Link>
+              <Link to={`/movies/${currentHero.id}`} className="hp-hero-title cine-title">{currentHero.title}</Link>
               <div className="hp-hero-meta">
                 {currentHero.ageRating && <span className="hp-age">{currentHero.ageRating}</span>}
                 {heroDuration && <span>{heroDuration} phút</span>}
