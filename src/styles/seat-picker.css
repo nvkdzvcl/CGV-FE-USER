@@ -194,6 +194,10 @@
 
 .sp-seat:not(:disabled):hover { transform: translateY(-2px); background: #3a3b45; }
 
+/* Ghế thường còn trống: viền sáng + số ghế (khớp ô "Ghế Thường" ở chú thích), không lẫn với ghế bị khóa */
+.sp-seat.t-normal.s-available { background: rgba(255, 255, 255, 0.03); border-color: #a1a1aa; color: #e4e4e7; }
+.sp-seat.t-normal.s-available:hover { background: rgba(255, 255, 255, 0.12); border-color: #e4e4e7; }
+
 .sp-seat.t-vip { background: rgba(245, 158, 11, 0.08); border-color: var(--sp-amber); color: #fbbf24; }
 .sp-seat.t-vip:not(:disabled):hover { background: rgba(245, 158, 11, 0.2); }
 
@@ -296,7 +300,6 @@
 
 .sp-swatch { width: 16px; height: 16px; border-radius: 4px; display: inline-block; background: var(--sp-seat); border: 1px solid rgba(255, 255, 255, 0.12); }
 .sp-swatch.t-normal { background: transparent; border-color: #a1a1aa; }
-.sp-legend-row:last-child .sp-swatch.t-normal { background: var(--sp-seat); border-color: rgba(255, 255, 255, 0.12); }
 .sp-swatch.t-vip { background: var(--sp-amber); border-color: var(--sp-amber); }
 .sp-swatch.t-sweetbox { background: #be185d; border-color: #be185d; }
 .sp-swatch.s-selected { background: var(--sp-red); border-color: var(--sp-red); }
