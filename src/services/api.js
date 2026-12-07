@@ -186,7 +186,7 @@ export const ApiService = {
 
   getMovies: async (status = null) => {
     const data = await request(
-      '/api/v1/catalogs/movies?page=0&size=50&sort=releaseDate,desc',
+      '/api/v1/catalogs/movies?page=0&size=200&sort=releaseDate,desc',
       {},
       MOVIES
     );
