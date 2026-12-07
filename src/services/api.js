@@ -186,7 +186,7 @@ export const ApiService = {
 
   getMovies: async (status = null) => {
     const data = await request(
-      '/api/v1/catalogs/movies?page=0&size=200&sort=releaseDate,desc',
+      '/api/v1/catalogs/movies?page=0&size=500&sort=releaseDate,desc',
       {},
       MOVIES
     );
@@ -291,8 +291,8 @@ export const ApiService = {
    * @param {{ movieId?: string, cinemaId?: string, date?: string, includePast?: boolean }} filter
    */
   getShowtimes: async (filter = {}) => {
-    const PAGE_SIZE = 100;
-    const MAX_PAGES = 10;
+    const PAGE_SIZE = 200;
+    const MAX_PAGES = 15;
     const params = new URLSearchParams();
     if (filter.movieId) params.append('movieId', filter.movieId);
     if (filter.cinemaId) params.append('cinemaId', filter.cinemaId);
@@ -305,16 +305,20 @@ export const ApiService = {
     params.append('sort', 'startTime,asc');
     params.append('size', String(PAGE_SIZE));
 
-    const all = [];
-    for (let page = 0; page < MAX_PAGES; page++) {
-      params.set('page', String(page));
-      const data = await request(`/api/v1/catalogs/showtimes?${params.toString()}`, {}, []);
-      const list = Array.isArray(data) ? data : (data?.data || []);
-      all.push(...list);
-      const totalPages = Array.isArray(data) ? 1 : (data?.totalPages || 1);
-      if (page + 1 >= totalPages || list.length === 0) break;
-    }
-    return all;
+    // Trang đầu cho biết tổng số trang; các trang còn lại tải song song (phim hot có >1.000 suất/tuần)
+    const fetchPage = async (page) => {
+      const pageParams = new URLSearchParams(params);
+      pageParams.set('page', String(page));
+      const data = await request(`/api/v1/catalogs/showtimes?${pageParams.toString()}`, {}, []);
+      return {
+        list: Array.isArray(data) ? data : (data?.data || []),
+        totalPages: Array.isArray(data) ? 1 : (data?.totalPages || 1)
+      };
+    };
+    const first = await fetchPage(0);
+    const pageCount = Math.min(first.totalPages, MAX_PAGES);
+    const rest = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, i) => fetchPage(i + 1)));
+    return [first, ...rest].flatMap(p => p.list);
   },
 
   getShowtimeById: async (showtimeId) => {
