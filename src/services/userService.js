@@ -88,6 +88,37 @@ export async function changePassword(accessToken, payload) {
   return res;
 }
 
+/**
+ * Tài khoản đã có mật khẩu chưa (tài khoản tạo bằng Google thì chưa) và các nhà cung cấp đăng nhập đã liên kết.
+ * @param {string} accessToken
+ * @returns {Promise<{ hasPassword: boolean, linkedProviders: string[] }>}
+ */
+export async function getPasswordStatus(accessToken) {
+  const res = await userRequest(`${USER_BASE}/me/password-status`, {}, accessToken);
+  return res.data;
+}
+
+/**
+ * Gửi mã OTP về email của tài khoản đang đăng nhập để tạo mật khẩu (chỉ khi chưa có mật khẩu).
+ * @param {string} accessToken
+ */
+export async function requestSetPasswordOtp(accessToken) {
+  return userRequest(`${USER_BASE}/me/password/otp`, { method: 'POST' }, accessToken);
+}
+
+/**
+ * Tạo mật khẩu lần đầu bằng mã OTP; phiên đăng nhập hiện tại vẫn giữ nguyên.
+ * @param {string} accessToken
+ * @param {{ otp: string, newPassword: string }} payload
+ */
+export async function setInitialPassword(accessToken, payload) {
+  return userRequest(
+    `${USER_BASE}/me/password`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    accessToken
+  );
+}
+
 // ───────────────────────────────────────────────
 // Local Storage Helpers (persist user session)
 // ───────────────────────────────────────────────

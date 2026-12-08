@@ -236,7 +236,14 @@
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
+  box-sizing: content-box;
+  height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
+.pf-segment button:hover:not(.active) { border-color: rgba(255, 255, 255, 0.24); color: #e4e4e7; }
+.pf-segment button:focus-visible { outline: 2px solid #e11d48; outline-offset: 2px; }
 .pf-segment button.active { border-color: #e11d48; background: rgba(225, 29, 72, 0.14); color: #fb7185; }
 
 .pf-actions { display: flex; justify-content: flex-end; margin-top: 22px; }
@@ -475,3 +482,23 @@
   .pf-bk-side { flex-wrap: wrap; }
   .pf-tier-spend { text-align: left; }
 }
+
+/* Tạo mật khẩu: ô mã OTP + nút gửi mã trên cùng một hàng */
+.pf-otp-row { display: flex; gap: 10px; align-items: stretch; }
+.pf-otp-row .pf-input-wrap { flex: 1; min-width: 0; }
+.pf-otp-row .pf-btn { flex-shrink: 0; white-space: nowrap; }
+.pf-tip b { color: #e4e4e7; font-weight: 600; }
+.pf-input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Địa chỉ 2 cấp: Tỉnh/Thành phố → Phường/Xã, cộng số nhà */
+.pf-address { display: flex; flex-direction: column; gap: 10px; }
+.pf-address-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+/* Mọi ô nhập, ô chọn và nút giới tính cao bằng nhau (ô ngày sinh mặc định cao hơn) */
+.pf-input { height: 44px; padding-top: 0; padding-bottom: 0; }
+.pf-select { appearance: none; -webkit-appearance: none; cursor: pointer; text-overflow: ellipsis; }
+.pf-select.is-empty { color: #71717a; }
+.pf-select option { background: #1a1a22; color: #fff; }
+.pf-select:disabled { cursor: not-allowed; }
+.pf-select-caret { position: absolute; right: 12px; left: auto !important; color: #71717a; pointer-events: none; }
+.pf-input-wrap:has(.pf-input:disabled) { background: #15151b; }
+.pf-address-note { margin: 0; color: #fbbf24; font-size: 0.8rem; line-height: 1.45; }

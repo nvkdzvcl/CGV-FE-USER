@@ -46,7 +46,7 @@ function generateDefaultSeats(basePrice = 85000, surcharges = {}, rows = DEFAULT
         price = basePrice + vipSurcharge;
       } else if (row === 'H') {
         type = 'sweetbox';
-        price = basePrice * 2 + sweetboxSurcharge;
+        price = basePrice + sweetboxSurcharge; // giá mỗi chỗ, 1 cặp = 2 chỗ
       }
 
       map[id] = {
@@ -170,7 +170,8 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
   // Dynamic price calculation directly from selected seats
   const normalPrice = basePrice;
   const vipPrice = basePrice + (seatTypeSurcharges.VIP ?? 15000);
-  const sweetboxPrice = basePrice * 2 + (seatTypeSurcharges.SWEETBOX ?? 30000);
+  // Ghế đôi: backend tính mỗi chỗ = giá suất + phụ thu, một cặp gồm 2 chỗ
+  const sweetboxPrice = 2 * (basePrice + (seatTypeSurcharges.SWEETBOX ?? 30000));
 
   const rawTotal = useMemo(() => {
     return selectedSeatIds.reduce((sum, id) => {
@@ -229,7 +230,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
         const s = updated[id];
         let newPrice = basePrice;
         if (s.type === 'vip') newPrice = basePrice + vipSurcharge;
-        else if (s.type === 'sweetbox') newPrice = basePrice * 2 + sweetboxSurcharge;
+        else if (s.type === 'sweetbox') newPrice = basePrice + sweetboxSurcharge;
 
         if (s.price !== newPrice) {
           updated[id] = { ...s, price: newPrice };
@@ -415,7 +416,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
             price = basePrice + vipSurcharge;
           } else if (s.seatTypeName === 'SWEETBOX') {
             type = 'sweetbox';
-            price = basePrice * 2 + sweetboxSurcharge;
+            price = basePrice + sweetboxSurcharge;
           }
 
           let currentStatus = 'available';
@@ -625,6 +626,26 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
   }, [rawTotal, selectedVoucher, calcVoucherDiscount]);
 
   // ─── Seat click handler ───
+  // Ghép ghế đôi theo từng cặp liền nhau trong hàng (không dựa vào số chẵn/lẻ), cùng quy tắc với backend.
+  // Ghế đôi bán theo cặp: chọn/bỏ một ghế là chọn/bỏ cả cặp.
+  const { pairRole, seatPartner } = useMemo(() => {
+    const role = {};
+    const partner = {};
+    gridRows.forEach(row => {
+      let open = null;
+      for (let num = 1; num <= seatsPerRow; num++) {
+        const id = `${row}${num}`;
+        if (seats[id]?.type !== 'sweetbox') { open = null; continue; }
+        if (open) {
+          role[open] = 'pair-l'; role[id] = 'pair-r';
+          partner[open] = id; partner[id] = open;
+          open = null;
+        } else open = id;
+      }
+    });
+    return { pairRole: role, seatPartner: partner };
+  }, [gridRows, seatsPerRow, seats]);
+
   const toggleSeat = async (id) => {
     if (!currentUser) {
       onOpenAuth?.('login');
@@ -643,50 +664,60 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
 
     resetUserActivity();
 
-    const seat = seats[id];
-    if (!seat || !seat.dbId) {
+    // Ghế đôi: thao tác trên cả cặp (vd bấm J7 → J7 + J8)
+    const group = seatPartner[id]
+      ? [id, seatPartner[id]].sort((a, b) => seats[a].number - seats[b].number)
+      : [id];
+    const groupSeats = group.map(gid => seats[gid]);
+    if (groupSeats.some(s => !s || !s.dbId)) {
       toast.info('Sơ đồ ghế đang được đồng bộ từ phòng chiếu máy chủ. Vui lòng thử lại sau giây lát!');
       return;
     }
     const isSelected = selectedSeatIds.includes(id);
 
-    // Nếu ghế chưa chọn: kiểm tra xem ghế đã bị người khác mua hoặc giữ chưa
+    // Nếu ghế chưa chọn: kiểm tra ghế (và ghế còn lại của cặp) đã bị người khác mua hoặc giữ chưa
     if (!isSelected) {
-      if (['booked', 'holding', 'maintenance'].includes(seat.status)) return;
+      if (['booked', 'holding', 'maintenance'].includes(seats[id].status)) return;
+      if (groupSeats.some(s => ['booked', 'holding', 'maintenance'].includes(s.status))) {
+        toast.warning(`Ghế đôi ${group.join('–')} bán theo cặp nhưng một ghế trong cặp không còn trống. Vui lòng chọn cặp khác!`);
+        return;
+      }
     }
 
-    const seatDbId = seat.dbId;
+    const groupDbIds = groupSeats.map(s => s.dbId).filter(dbId => dbId && dbId.length === 36);
+    const canSyncLocks = showtimeId && showtimeId.length === 36 && groupDbIds.length === group.length;
+    const revertGroup = () => {
+      setSelectedSeatIds(prev => prev.filter(s => !group.includes(s)));
+      setSeats(prev => {
+        const next = { ...prev };
+        group.forEach(gid => { if (next[gid]) next[gid] = { ...next[gid], status: 'available' }; });
+        return next;
+      });
+    };
 
     if (isSelected) {
-      // 1. Bỏ chọn ghế ngay lập tức trên UI
-      setSelectedSeatIds(prev => prev.filter(s => s !== id));
-      setSeats(prev => {
-        if (!prev[id]) return prev;
-        return {
-          ...prev,
-          [id]: { ...prev[id], status: 'available' }
-        };
-      });
+      // 1. Bỏ chọn ghế (cả cặp nếu là ghế đôi) ngay lập tức trên UI
+      revertGroup();
 
       // 2. Gửi request giải phóng ghế xuống backend Redis
-      if (showtimeId && showtimeId.length === 36 && seatDbId && seatDbId.length === 36) {
-        ApiService.releaseSeats(showtimeId, [seatDbId]).catch(err => {
+      if (canSyncLocks) {
+        ApiService.releaseSeats(showtimeId, groupDbIds).catch(err => {
           console.warn('Lỗi khi release ghế:', err);
         });
       }
     } else {
-      if (selectedSeatIds.length >= 8) {
+      if (selectedSeatIds.length + group.length > 8) {
         toast.warning('Mỗi tài khoản chỉ được chọn tối đa 8 ghế trong một suất chiếu!');
         return;
       }
 
       // Tạm thời chọn ghế trên giao diện
-      setSelectedSeatIds(prev => [...prev, id]);
+      setSelectedSeatIds(prev => [...prev, ...group.filter(gid => !prev.includes(gid))]);
 
       // Gọi API lock ghế lên Redis BE
-      if (showtimeId && showtimeId.length === 36 && seatDbId && seatDbId.length === 36) {
+      if (canSyncLocks) {
         try {
-          const lockRes = await ApiService.lockSeats(showtimeId, [seatDbId]);
+          const lockRes = await ApiService.lockSeats(showtimeId, groupDbIds);
           if (lockRes?.data?.expiresAt || lockRes?.expiresAt) {
             const expTime = lockRes?.data?.expiresAt || lockRes?.expiresAt;
             const remaining = Math.max(10, Math.floor((new Date(expTime).getTime() - Date.now()) / 1000));
@@ -695,14 +726,7 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
         } catch (err) {
           console.warn('Lỗi khi lock ghế:', err);
           // Hủy chọn nếu lock thất bại (ví dụ: ghế vừa bị người khác chọn hoặc user bị cool-down)
-          setSelectedSeatIds(prev => prev.filter(s => s !== id));
-          setSeats(prev => {
-            if (!prev[id]) return prev;
-            return {
-              ...prev,
-              [id]: { ...prev[id], status: 'available' }
-            };
-          });
+          revertGroup();
           toast.error(err.message || 'Không thể giữ ghế này lúc này. Vui lòng chọn ghế khác!');
         }
       }
@@ -905,16 +929,6 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
   const subtitleLine = [cinemaName, roomName, formatLabel, modeLabel, whenLabel].filter(Boolean).join(' · ');
 
   const columns = Array.from({ length: seatsPerRow }, (_, i) => i + 1);
-  // Ghép ghế đôi theo từng cặp liền nhau trong hàng (không dựa vào số chẵn/lẻ)
-  const pairRole = {};
-  gridRows.forEach(row => {
-    let open = null;
-    columns.forEach(num => {
-      const id = `${row}${num}`;
-      if (seats[id]?.type !== 'sweetbox') { open = null; return; }
-      if (open) { pairRole[open] = 'pair-l'; pairRole[id] = 'pair-r'; open = null; } else open = id;
-    });
-  });
   const typesInRoom = new Set(Object.values(seats).map(s => s.type));
   const legendTypes = [
     { type: 'normal', label: 'Ghế Thường', short: 'Thường', price: normalPrice },
@@ -927,10 +941,10 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
     const s = seats[id];
     const type = s?.type || 'normal';
     acc[type] = acc[type] || { type, count: 0, sum: 0 };
-    acc[type].count += 1;
+    acc[type].count += type === 'sweetbox' ? 0.5 : 1; // ghế đôi đếm theo cặp
     acc[type].sum += s?.price || normalPrice;
     return acc;
-  }, {})).map(g => `${g.count}x ${SEAT_TYPE_LABEL[g.type] || 'Vé'} · ${formatVnd(g.sum)}`).join(' + ');
+  }, {})).map(g => `${Math.ceil(g.count)}x ${SEAT_TYPE_LABEL[g.type] || 'Vé'} · ${formatVnd(g.sum)}`).join(' + ');
 
   const shownTotal = pendingCheckout ? pendingCheckout.finalAmount : finalTotal;
   const submitDisabled = (!pendingCheckout && selectedSeatIds.length === 0) || isCheckingOut || checkoutLoading
@@ -1074,8 +1088,8 @@ export default function SeatPickerModal({ bookingContext, onClose, onBookingSucc
                   {legendTypes.map(t => (
                     <span key={t.type} className={`sp-legend-item lg-${t.type}`}>
                       <i className={`sp-swatch t-${t.type}`} />
-                      <span className="sp-lg-long">{t.label} ({formatVnd(t.price)})</span>
-                      <span className="sp-lg-short">{t.short} ({formatCompact(t.price)})</span>
+                      <span className="sp-lg-long">{t.label} ({formatVnd(t.price)}{t.type === 'sweetbox' ? '/cặp' : ''})</span>
+                      <span className="sp-lg-short">{t.short} ({formatCompact(t.price)}{t.type === 'sweetbox' ? '/cặp' : ''})</span>
                     </span>
                   ))}
                 </div>

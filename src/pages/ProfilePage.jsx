@@ -31,10 +31,17 @@ import {
   Clock,
   XCircle,
   Film,
+  Map as MapIcon,
+  House,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { loadVnAddress, composeAddress, parseAddress, shortProvinceName } from '../utils/vnAddress';
 import { ApiService } from '../services/api';
-import { updateProfile, changePassword, getMembershipTiers } from '../services/userService';
+import {
+  updateProfile, changePassword, getMembershipTiers,
+  getPasswordStatus, requestSetPasswordOtp, setInitialPassword
+} from '../services/userService';
 import toast from '../services/toastService';
 import { confirmDialog } from '../services/confirmService';
 import TicketDetailModal from '../components/TicketDetailModal';
@@ -67,7 +74,7 @@ const EMPTY_PROFILE = {
   email: '',
   phone: '',
   birthDate: '',
-  gender: 'MALE',
+  gender: '',
   address: '',
   tier: 'MEMBER',
   total_spend_ytd: 0,
@@ -163,6 +170,11 @@ export default function ProfilePage({ onOpenAuth }) {
   });
   const [infoLoading, setInfoLoading] = useState(false);
 
+  // Địa chỉ 2 cấp: Tỉnh/Thành phố → Phường/Xã, cộng số nhà, tên đường
+  const [provinces, setProvinces] = useState(null);
+  const [addrError, setAddrError] = useState('');
+  const [addr, setAddr] = useState({ street: '', ward: '', province: '', legacy: false });
+
   // State Form Đổi mật khẩu
   const [pwdForm, setPwdForm] = useState({
     oldPassword: '',
@@ -173,6 +185,14 @@ export default function ProfilePage({ onOpenAuth }) {
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [pwdLoading, setPwdLoading] = useState(false);
+
+  // Tài khoản Google chưa có mật khẩu → "Tạo mật khẩu" bằng OTP gửi email thay cho "Đổi mật khẩu"
+  const [pwdStatus, setPwdStatus] = useState({ loading: false, hasPassword: null });
+  const [createPwdForm, setCreatePwdForm] = useState({ otp: '', newPassword: '', confirmPassword: '' });
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpSending, setOtpSending] = useState(false);
+  const [createPwdLoading, setCreatePwdLoading] = useState(false);
 
   // State Lịch sử vé đã đặt
   const [bookings, setBookings] = useState([]);
@@ -337,6 +357,23 @@ export default function ProfilePage({ onOpenAuth }) {
     });
   }, [currentUser]);
 
+  // Tải danh sách tỉnh/phường khi mở tab thông tin
+  useEffect(() => {
+    if (activeTab !== TABS.INFO || provinces) return;
+    let alive = true;
+    loadVnAddress()
+      .then(list => { if (alive) { setProvinces(list); setAddrError(''); } })
+      .catch(() => { if (alive) setAddrError('Không tải được danh sách tỉnh/thành. Hãy tải lại trang.'); });
+    return () => { alive = false; };
+  }, [activeTab, provinces]);
+
+  // Tách địa chỉ đã lưu thành các ô chọn
+  useEffect(() => {
+    if (provinces) setAddr(parseAddress(profile.address, provinces));
+  }, [provinces, profile.address]);
+
+  const selectedProvince = provinces?.find(p => p.name === addr.province);
+
   // Đổi tab
   const handleTabChange = (tabKey) => {
     setActiveTab(tabKey);
@@ -355,6 +392,25 @@ export default function ProfilePage({ onOpenAuth }) {
       return;
     }
 
+    // Chưa tải được danh sách thì giữ nguyên địa chỉ cũ
+    let address = infoForm.address?.trim() ?? null;
+    if (provinces) {
+      if (addr.province && !addr.ward) {
+        toast.warning('Vui lòng chọn Phường / Xã.');
+        return;
+      }
+      if (addr.street.trim() && !addr.province && !addr.legacy) {
+        toast.warning('Vui lòng chọn Tỉnh / Thành phố.');
+        return;
+      }
+      // Địa chỉ cũ chưa chọn lại tỉnh/phường thì lưu nguyên như trước
+      address = addr.legacy && !addr.province ? addr.street.trim() : composeAddress(addr);
+      if (address.length > 255) {
+        toast.warning('Địa chỉ quá dài (tối đa 255 ký tự).');
+        return;
+      }
+    }
+
     setInfoLoading(true);
     try {
       const saved = await updateProfile(tokens.accessToken, {
@@ -362,7 +418,7 @@ export default function ProfilePage({ onOpenAuth }) {
         phone: infoForm.phone?.trim() || null,
         birthDate: infoForm.birthDate || null,
         gender: infoForm.gender || null,
-        address: infoForm.address?.trim() ?? null,
+        address,
       });
       updateUser(saved);
       toast.success('Cập nhật hồ sơ cá nhân thành công! 🎉');
@@ -410,6 +466,68 @@ export default function ProfilePage({ onOpenAuth }) {
       toast.error(err.message || 'Không thể đổi mật khẩu.');
     } finally {
       setPwdLoading(false);
+    }
+  };
+
+  // Hỏi backend tài khoản đã có mật khẩu chưa (một lần, khi mở tab bảo mật)
+  useEffect(() => {
+    if (activeTab !== TABS.SECURITY || !tokens?.accessToken || pwdStatus.hasPassword !== null || pwdStatus.loading) return;
+    setPwdStatus({ loading: true, hasPassword: null });
+    getPasswordStatus(tokens.accessToken)
+      .then(status => setPwdStatus({ loading: false, hasPassword: status?.hasPassword !== false }))
+      // Không hỏi được thì giữ form đổi mật khẩu như cũ
+      .catch(() => setPwdStatus({ loading: false, hasPassword: true }));
+  }, [activeTab, tokens?.accessToken, pwdStatus.hasPassword, pwdStatus.loading]);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setOtpCooldown(s => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [otpCooldown]);
+
+  const handleSendSetPasswordOtp = async () => {
+    if (!tokens?.accessToken) {
+      toast.error('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      return;
+    }
+    setOtpSending(true);
+    try {
+      await requestSetPasswordOtp(tokens.accessToken);
+      setOtpSent(true);
+      setOtpCooldown(30);
+      toast.success(`Đã gửi mã xác nhận tới ${profile.email}.`);
+    } catch (err) {
+      toast.error(err.message || 'Không gửi được mã xác nhận.');
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleSetPassword = async (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(createPwdForm.otp)) {
+      toast.warning('Mã xác nhận gồm 6 chữ số.');
+      return;
+    }
+    if (createPwdForm.newPassword.length < 6) {
+      toast.warning('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (createPwdForm.newPassword !== createPwdForm.confirmPassword) {
+      toast.error('Mật khẩu xác nhận không trùng khớp!');
+      return;
+    }
+    setCreatePwdLoading(true);
+    try {
+      await setInitialPassword(tokens.accessToken, { otp: createPwdForm.otp, newPassword: createPwdForm.newPassword });
+      setCreatePwdForm({ otp: '', newPassword: '', confirmPassword: '' });
+      setOtpSent(false);
+      setPwdStatus({ loading: false, hasPassword: true });
+      toast.success('Đã tạo mật khẩu! Từ giờ bạn có thể đăng nhập bằng email và mật khẩu này. 🔒');
+    } catch (err) {
+      toast.error(err.message || 'Không thể tạo mật khẩu.');
+    } finally {
+      setCreatePwdLoading(false);
     }
   };
 
@@ -462,7 +580,7 @@ export default function ProfilePage({ onOpenAuth }) {
     { key: TABS.INFO, icon: User, label: 'Thông tin tài khoản' },
     { key: TABS.MEMBERSHIP, icon: Crown, label: 'Hạng thành viên' },
     { key: TABS.BOOKINGS, icon: Ticket, label: 'Vé của tôi' },
-    { key: TABS.SECURITY, icon: Lock, label: 'Đổi mật khẩu' },
+    { key: TABS.SECURITY, icon: Lock, label: pwdStatus.hasPassword === false ? 'Tạo mật khẩu' : 'Đổi mật khẩu' },
     { key: TABS.SOCIAL, icon: Share2, label: 'Đăng nhập Google' },
   ];
 
@@ -608,19 +726,71 @@ export default function ProfilePage({ onOpenAuth }) {
                     </div>
                   </div>
 
-                  <label className="pf-field">
-                    <span className="pf-label">Địa chỉ</span>
-                    <span className="pf-input-wrap">
-                      <MapPin size={16} />
-                      <input
-                        type="text"
-                        className="pf-input"
-                        value={infoForm.address}
-                        onChange={(e) => setInfoForm({ ...infoForm, address: e.target.value })}
-                        placeholder="Tỉnh / thành phố, quận / huyện..."
-                      />
-                    </span>
-                  </label>
+                  <div className="pf-field">
+                    <span className="pf-label" id="pf-address-label">Địa chỉ</span>
+                    <div className="pf-address" role="group" aria-labelledby="pf-address-label">
+                      <div className="pf-address-row">
+                        <span className="pf-input-wrap pf-select-wrap">
+                          <MapIcon size={16} />
+                          <select
+                            className={`pf-input pf-select${addr.province ? '' : ' is-empty'}`}
+                            aria-label="Tỉnh / Thành phố"
+                            value={addr.province}
+                            disabled={!provinces}
+                            onChange={(e) => setAddr({
+                              ...addr,
+                              province: e.target.value,
+                              ward: '',
+                              // Địa chỉ cũ: chọn tỉnh mới thì bỏ phần quận/huyện/tỉnh cũ khỏi ô số nhà
+                              street: addr.legacy ? (addr.legacyStreet ?? addr.street) : addr.street,
+                              legacy: false,
+                            })}
+                          >
+                            <option value="">{provinces ? 'Tỉnh / Thành phố' : 'Đang tải...'}</option>
+                            {provinces?.map(p => <option key={p.name} value={p.name}>{shortProvinceName(p.name)}</option>)}
+                          </select>
+                          <ChevronDown size={16} className="pf-select-caret" />
+                        </span>
+
+                        <span className="pf-input-wrap pf-select-wrap">
+                          <MapPin size={16} />
+                          <select
+                            className={`pf-input pf-select${addr.ward ? '' : ' is-empty'}`}
+                            aria-label="Phường / Xã"
+                            value={addr.ward}
+                            disabled={!selectedProvince}
+                            onChange={(e) => setAddr({ ...addr, ward: e.target.value })}
+                          >
+                            <option value="">{selectedProvince ? 'Phường / Xã' : 'Chọn tỉnh trước'}</option>
+                            {selectedProvince?.wards.map(w => <option key={w} value={w}>{w}</option>)}
+                          </select>
+                          <ChevronDown size={16} className="pf-select-caret" />
+                        </span>
+                      </div>
+
+                      <span className="pf-input-wrap">
+                        <House size={16} />
+                        <input
+                          type="text"
+                          className="pf-input"
+                          aria-label="Số nhà, tên đường"
+                          value={addr.street}
+                          maxLength={150}
+                          onChange={(e) => setAddr({ ...addr, street: e.target.value })}
+                          placeholder="Số nhà, tên đường"
+                          disabled={!provinces && !addrError}
+                        />
+                      </span>
+
+                      {addrError && <p className="pf-field-error" role="alert">{addrError}</p>}
+                      {addr.legacy && !addr.province && (
+                        <p className="pf-address-note">
+                          Địa chỉ cũ chưa theo đơn vị hành chính mới (bỏ cấp quận/huyện từ 1/7/2025).
+                          Hãy chọn lại Tỉnh / Thành phố và Phường / Xã.
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="pf-actions">
@@ -860,7 +1030,102 @@ export default function ProfilePage({ onOpenAuth }) {
           )}
 
           {/* ──────── ĐỔI MẬT KHẨU ──────── */}
-          {activeTab === TABS.SECURITY && (
+          {activeTab === TABS.SECURITY && pwdStatus.hasPassword === null && (
+            <p className="pf-hint" role="status">Đang kiểm tra thông tin đăng nhập...</p>
+          )}
+
+          {/* ──────── TẠO MẬT KHẨU (tài khoản Google chưa có mật khẩu) ──────── */}
+          {activeTab === TABS.SECURITY && pwdStatus.hasPassword === false && (
+            <>
+              <header className="pf-card-head">
+                <div>
+                  <h2>Tạo mật khẩu</h2>
+                  <p>Tài khoản của bạn đăng nhập bằng Google nên chưa có mật khẩu.</p>
+                </div>
+              </header>
+
+              <div className="pf-tip">
+                <ShieldCheck size={20} />
+                <span>
+                  Tạo mật khẩu để đăng nhập được bằng email <b>{profile.email}</b> và mật khẩu, bên cạnh nút Google.
+                  Mã xác nhận sẽ được gửi tới email này (hiệu lực 5 phút).
+                </span>
+              </div>
+
+              <form onSubmit={handleSetPassword} className="pf-form pf-form-narrow">
+                <div className="pf-field">
+                  <span className="pf-label">Mã xác nhận qua email</span>
+                  <div className="pf-otp-row">
+                    <span className="pf-input-wrap">
+                      <Mail size={16} />
+                      <input
+                        className="pf-input"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        placeholder={otpSent ? 'Nhập 6 chữ số' : 'Bấm "Gửi mã" để nhận mã'}
+                        value={createPwdForm.otp}
+                        onChange={(e) => setCreatePwdForm({ ...createPwdForm, otp: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                        disabled={!otpSent}
+                        aria-label="Mã xác nhận gồm 6 chữ số"
+                      />
+                    </span>
+                    <button
+                      type="button"
+                      className="pf-btn pf-btn-ghost"
+                      onClick={handleSendSetPasswordOtp}
+                      disabled={otpSending || otpCooldown > 0}
+                    >
+                      {otpSending ? 'Đang gửi...' : otpCooldown > 0 ? `Gửi lại (${otpCooldown}s)` : otpSent ? 'Gửi lại mã' : 'Gửi mã'}
+                    </button>
+                  </div>
+                </div>
+
+                {[
+                  { key: 'newPassword', label: 'Mật khẩu mới', show: showNew, toggle: setShowNew, placeholder: 'Tối thiểu 6 ký tự' },
+                  { key: 'confirmPassword', label: 'Xác nhận mật khẩu mới', show: showConfirm, toggle: setShowConfirm, placeholder: 'Nhập lại mật khẩu mới' },
+                ].map(f => (
+                  <label key={f.key} className="pf-field">
+                    <span className="pf-label">{f.label}</span>
+                    <span className="pf-input-wrap">
+                      <Lock size={16} />
+                      <input
+                        type={f.show ? 'text' : 'password'}
+                        className="pf-input"
+                        placeholder={f.placeholder}
+                        value={createPwdForm[f.key]}
+                        onChange={(e) => setCreatePwdForm({ ...createPwdForm, [f.key]: e.target.value })}
+                        required
+                        minLength={6}
+                        autoComplete="new-password"
+                        disabled={!otpSent}
+                      />
+                      <button
+                        type="button"
+                        className="pf-eye"
+                        onClick={() => f.toggle(v => !v)}
+                        aria-label={f.show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      >
+                        {f.show ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </span>
+                  </label>
+                ))}
+
+                {createPwdForm.confirmPassword && createPwdForm.newPassword !== createPwdForm.confirmPassword && (
+                  <p className="pf-field-error">Mật khẩu xác nhận chưa khớp.</p>
+                )}
+
+                <div className="pf-actions">
+                  <button type="submit" className="pf-btn pf-btn-red" disabled={!otpSent || createPwdLoading}>
+                    {createPwdLoading ? 'Đang tạo...' : 'Tạo mật khẩu'}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+
+          {activeTab === TABS.SECURITY && pwdStatus.hasPassword === true && (
             <>
               <header className="pf-card-head">
                 <div>
