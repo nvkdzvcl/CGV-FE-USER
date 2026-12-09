@@ -23,6 +23,7 @@ import ProfilePage from './pages/ProfilePage';
 import MovieDetailPage from './pages/MovieDetailPage';
 import NotFoundPage from './pages/NotFoundPage';
 import VnpayReturnPage from './pages/VnpayReturnPage';
+import PolicyPage from './pages/PolicyPage';
 
 // ─────────────────────────────────────────────
 // Inner App (cần phải nằm bên trong AuthProvider)
@@ -134,6 +135,7 @@ function AppContent() {
           <Route path="/movies/:id" element={<MovieDetailPage onOpenBooking={handleOpenBooking} />} />
           <Route path="/cinemas" element={<CinemasPage onOpenBooking={handleOpenBooking} />} />
           <Route path="/promotions" element={<PromotionsPage />} />
+          <Route path="/chinh-sach" element={<PolicyPage />} />
           {/* OAuth callback route - xử lý redirect từ Keycloak */}
           <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
           {/* VNPAY payment return route */}

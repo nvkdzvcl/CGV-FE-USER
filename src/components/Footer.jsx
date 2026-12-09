@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Shield, Phone, Mail, MapPin } from 'lucide-react';
 
 export default function Footer() {
@@ -36,10 +37,10 @@ export default function Footer() {
           <div className="footer-col">
             <h4>Chính sách</h4>
             <ul>
-              <li><a href="#!">Điều khoản sử dụng</a></li>
-              <li><a href="#!">Chính sách bảo mật</a></li>
-              <li><a href="#!">Quy định vé & Đổi trả</a></li>
-              <li><a href="#!">Tiêu chuẩn độ tuổi (P, T13, T16, T18)</a></li>
+              <li><Link to="/chinh-sach#dieu-khoan">Điều khoản sử dụng</Link></li>
+              <li><Link to="/chinh-sach#bao-mat">Chính sách bảo mật</Link></li>
+              <li><Link to="/chinh-sach#quy-dinh-ve">Quy định vé & Đổi trả</Link></li>
+              <li><Link to="/chinh-sach#do-tuoi">Tiêu chuẩn độ tuổi (P, K, T13, T16, T18)</Link></li>
             </ul>
           </div>
 

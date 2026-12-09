@@ -1,0 +1,88 @@
+/* Trang Chính sách & Quy định */
+.policy-page { max-width: 1100px; margin: 0 auto; padding: 36px 0 64px; color: #d4d4d8; }
+
+.policy-head { margin-bottom: 28px; }
+.policy-head h1 { margin: 0 0 8px; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 2rem; font-weight: 800; }
+.policy-head p { margin: 0; color: #a1a1aa; font-size: 0.95rem; }
+
+.policy-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; align-items: start; }
+
+.policy-toc {
+  position: sticky;
+  top: 88px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: #101016;
+}
+.policy-toc-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: #d4d4d8;
+  font-size: 0.93rem;
+  font-weight: 600;
+  transition: background 0.2s, color 0.2s;
+}
+.policy-toc-link:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
+.policy-toc-link.active { background: rgba(225, 29, 72, 0.14); color: #fb7185; }
+
+.policy-body { display: flex; flex-direction: column; gap: 22px; }
+
+.policy-section {
+  scroll-margin-top: 88px;
+  padding: 26px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: #101016;
+}
+.policy-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.policy-section h2 svg { color: #f43f5e; }
+
+.policy-block + .policy-block { margin-top: 18px; }
+.policy-block h3 { margin: 0 0 8px; color: #fff; font-size: 1rem; font-weight: 700; }
+.policy-block ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.policy-block li { line-height: 1.6; font-size: 0.94rem; }
+.policy-block li::marker { color: #f43f5e; }
+
+.policy-text { margin: 0 0 14px; line-height: 1.65; font-size: 0.94rem; }
+.policy-text:last-child { margin: 14px 0 0; }
+
+.policy-ages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.policy-ages li { display: flex; align-items: center; gap: 14px; line-height: 1.5; font-size: 0.94rem; }
+.policy-age {
+  flex: 0 0 52px;
+  padding: 4px 0;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-align: center;
+}
+.policy-age-p { background: #16a34a; }
+.policy-age-k { background: #0284c7; }
+.policy-age-t13 { background: #d97706; }
+.policy-age-t16 { background: #ea580c; }
+.policy-age-t18 { background: #dc2626; }
+
+@media (max-width: 860px) {
+  .policy-page { padding-top: 24px; }
+  .policy-layout { grid-template-columns: 1fr; gap: 18px; }
+  .policy-toc { position: static; flex-direction: row; flex-wrap: wrap; }
+  .policy-toc-link { padding: 8px 10px; font-size: 0.88rem; }
+  .policy-section { padding: 20px 18px; }
+  .policy-head h1 { font-size: 1.6rem; }
+}
