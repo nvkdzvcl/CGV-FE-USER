@@ -1,0 +1,96 @@
+/* Băng chuyền phim ngang (trang chủ) */
+.mrow {
+  --mrow-gap: 22px;
+  --mrow-per-view: 4;
+  position: relative;
+}
+
+.mrow-track {
+  display: flex;
+  gap: var(--mrow-gap);
+  margin: 0;
+  /* chừa chỗ cho hiệu ứng nhấc thẻ + bóng khi hover, không bị cắt bởi overflow */
+  padding: 6px 0 16px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.mrow-track::-webkit-scrollbar { display: none; }
+
+.mrow-item {
+  display: flex;
+  flex: 0 0 calc((100% - (var(--mrow-per-view) - 1) * var(--mrow-gap)) / var(--mrow-per-view));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.mrow-item > .mc { width: 100%; }
+
+/* Ô cuối "Xem tất cả" */
+.mrow-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+  color: #f43f5e;
+  text-align: center;
+  transition: border-color 0.2s, background 0.2s;
+}
+.mrow-more:hover,
+.mrow-more:focus-visible { border-color: rgba(244, 63, 94, 0.6); background: rgba(244, 63, 94, 0.06); }
+.mrow-more-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 63, 94, 0.5);
+}
+.mrow-more-text { color: #fff; font-weight: 700; font-size: 1rem; }
+.mrow-more-count { color: #a1a1aa; font-size: 0.85rem; }
+
+/* Nút ‹ › hai bên, nằm ngang tầm poster */
+.mrow-arrow {
+  position: absolute;
+  top: 38%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.88);
+  color: #fff;
+  cursor: pointer;
+  transform: translateY(-50%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.2s, background 0.2s, border-color 0.2s;
+}
+.mrow-arrow:hover:not(:disabled) { background: #e11d48; border-color: #e11d48; }
+.mrow-arrow:disabled { opacity: 0; pointer-events: none; }
+.mrow-arrow.prev { left: -22px; }
+.mrow-arrow.next { right: -22px; }
+
+@media (max-width: 1024px) {
+  .mrow { --mrow-per-view: 3; }
+  .mrow-arrow.prev { left: -8px; }
+  .mrow-arrow.next { right: -8px; }
+}
+
+/* Điện thoại: vuốt ngang, hé thẻ kế tiếp để người dùng biết còn phim */
+@media (max-width: 640px) {
+  .mrow { --mrow-gap: 12px; --mrow-per-view: 2.25; }
+  .mrow-arrow { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mrow-track { scroll-behavior: auto; }
+}

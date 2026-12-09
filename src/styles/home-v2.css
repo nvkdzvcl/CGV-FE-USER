@@ -151,8 +151,6 @@
 .hp-more { display: inline-flex; align-items: center; gap: 2px; color: #f43f5e; font-size: 0.92rem; font-weight: 600; }
 .hp-more:hover { color: #fb7185; }
 
-.hp-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)) !important; gap: 22px !important; }
-
 /* Đặt vé nhanh: 4 ô + nút */
 .hp-quick .quick-booking-container {
   margin-bottom: 0;
@@ -310,7 +308,6 @@
   .hp-hero-shade { background: linear-gradient(0deg, #0b0b10 5%, rgba(11, 11, 16, 0.65) 55%, rgba(11, 11, 16, 0.2) 100%); }
   .hp-hero-arrow { display: none; }
   .hp-heading { font-size: 1.35rem; }
-  .hp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px !important; }
   .hp-quick .quick-booking-fields { grid-template-columns: 1fr; }
   .hp-side-thumb { width: 110px; }
   .hp-promo { flex-direction: column; align-items: flex-start; padding: 20px; }

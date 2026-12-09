@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight, ChevronLeft, Clock, Gift, ArrowRight } from "lucide-react";
 import TrailerModal from "../components/TrailerModal";
 import QuickBooking from "../components/QuickBooking";
-import MovieCard from "../components/MovieCard";
+import MovieRow from "../components/MovieRow";
 import { MOVIES, CINEMAS } from "../data/mockData";
 import { ApiService } from "../services/api";
 import "../styles/home-v2.css";
@@ -183,13 +183,16 @@ export default function HomePage({ onOpenBooking }) {
       <section className="hp-section">
         <div className="hp-section-head">
           <h2 className="hp-heading">Phim Đang Chiếu</h2>
-          <Link to="/movies?status=now" className="hp-more">Xem tất cả <ChevronRight size={16} /></Link>
+          <Link to="/movies?status=now" className="hp-more">
+            Xem tất cả{nowShowing.length > 0 && ` (${nowShowing.length})`} <ChevronRight size={16} />
+          </Link>
         </div>
-        <div className="movie-grid hp-grid">
-          {nowShowing.map((movie) => (
-            <MovieCard key={movie.id} movie={movie} onBookTicket={(m) => onOpenBooking({ movie: m })} />
-          ))}
-        </div>
+        <MovieRow
+          movies={nowShowing}
+          label="Phim đang chiếu"
+          moreLink="/movies?status=now"
+          onBookTicket={(m) => onOpenBooking({ movie: m })}
+        />
       </section>
 
       {spotlight && (
@@ -250,13 +253,16 @@ export default function HomePage({ onOpenBooking }) {
         <section className="hp-section">
           <div className="hp-section-head">
             <h2 className="hp-heading">Phim Sắp Chiếu</h2>
-            <Link to="/movies?status=soon" className="hp-more">Xem tất cả <ChevronRight size={16} /></Link>
+            <Link to="/movies?status=soon" className="hp-more">
+              Xem tất cả ({comingSoon.length}) <ChevronRight size={16} />
+            </Link>
           </div>
-          <div className="movie-grid hp-grid">
-            {comingSoon.map((movie) => (
-              <MovieCard key={movie.id} movie={movie} onBookTicket={(m) => onOpenBooking({ movie: m })} />
-            ))}
-          </div>
+          <MovieRow
+            movies={comingSoon}
+            label="Phim sắp chiếu"
+            moreLink="/movies?status=soon"
+            onBookTicket={(m) => onOpenBooking({ movie: m })}
+          />
         </section>
       )}
 
